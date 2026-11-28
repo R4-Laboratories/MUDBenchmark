@@ -82,7 +82,7 @@ jobs:
           exec /usr/bin/curl "$@"
           SH
           chmod 0755 /tmp/prismpm-curl/curl
-      - name: Build the build-only SDK platform
+      - name: Build the SDK platform
         working-directory: prismpm
         env:
           ARCH: ${{ matrix.arch }}
@@ -91,7 +91,7 @@ jobs:
           set -euo pipefail
           revision=$(git rev-parse HEAD)
           test "$revision" = "$SDK_SOURCE_REVISION"
-          node scripts/sdk-image-inputs.mjs build . "$revision" sdk-build \
+          node scripts/sdk-image-inputs.mjs build . "$revision" runtime \
             --platform "linux/$ARCH" \
             --output "type=registry,name=$SDK_REPOSITORY,push-by-digest=true,name-canonical=true,rewrite-timestamp=true,oci-mediatypes=true" \
             --metadata-file "$RUNNER_TEMP/$ARCH-build.json" \
