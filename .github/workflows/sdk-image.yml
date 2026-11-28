@@ -18,7 +18,7 @@ permissions:
 
 env:
   SDK_REPOSITORY: ghcr.io/r4-laboratories/mudbench-sdk
-  SDK_SOURCE_REVISION: f3567286d3d838a0f78a9c0d5c2b73b5f6a3f0e7
+  SDK_SOURCE_REVISION: f35672862e9d123e67439dee6fe550d3327cdf1b
 
 jobs:
   build:
