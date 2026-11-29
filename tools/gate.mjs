@@ -251,6 +251,17 @@ let webAI = { ok: true, why: [] };
   const shopGear = focusFor({ state: { self: { inventory_items: [], inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Smuggler's Cache", objects: [{ name: "a night cloak", takeable: true, forSale: true, armor: 2, slot: "cloak" }], exits: [], npcs: [] } }, memory: routeMemory });
   const lightGear = focusFor({ state: { self: { inventory_items: [], inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Last Lantern", objects: [{ name: "the last lantern", takeable: true }], exits: [], npcs: [] } }, memory: routeMemory });
   check(lightGear.kind === "take" && /last lantern/.test(lightGear.label), "the planner did not take a special light");
+  const questLightState = {
+    self: {
+      inventory: 19, worn: [], inventory_items: [{ name: "a bent spoon", value: 1, damage: 0, armor: 0, slot: null }], inventory_names: ["a bent spoon"],
+      wielding: null, enemies: [],
+      active_quests: [{ id: "sigils", name: "Three Parts of a Sigil", objective_details: [{ kind: "collect", text: "Find the second sigil", objectName: "the second sigil", objectRoomKey: "The Drowned Library", done: false }] }],
+      available_quests: [],
+    },
+    room: { name: "The Drowned Library", key: "The Drowned Library", objects: [{ name: "the second sigil", takeable: true }, { name: "a cold candle", takeable: true }], exits: [], npcs: [] },
+  };
+  const questLight = focusFor({ state: questLightState, memory: { rooms: { "The Drowned Library": {} }, map: { "The Drowned Library": {} } }, mind: emptyMind() });
+  check(questLight.kind === "quest" && questLight.candidates[0] === "take the second sigil", "floor gear preempted an active quest item");
   const quietMemory = { rooms: { "The Quiet Door": {} }, map: { "The Quiet Door": { east: "The Ashen Threshold" }, "The Ashen Threshold": {} }, trail: ["The Quiet Door"] };
   const quietState = { self: { inventory_names: ["the last lantern"], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Quiet Door", objects: [], exits: [{ dir: "west", room: "The Last Lantern" }], actions: [{ verb: "touch", target: "door" }], npcs: [] } };
   const quietAction = focusFor({ state: quietState, memory: quietMemory, mind: emptyMind() });

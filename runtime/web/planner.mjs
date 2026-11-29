@@ -97,6 +97,18 @@ const questObjects = (self) => new Set((self?.active_quests ?? []).flatMap((ques
   .filter(Boolean)));
 const isQuestObject = (name, objects) => [...objects].some((object) => object && String(name).toLowerCase().includes(object));
 
+/** Is an active quest's collect or deliver object on the floor here? */
+const questTakeHere = (self, room, from, fromName) => (self?.active_quests ?? []).some((quest) => (quest.objective_details ?? [])
+  .some((objective) => {
+    if (objective?.done) return false;
+    if (objective?.kind !== "collect" && objective?.kind !== "deliver") return false;
+    const objectName = String(objective.objectName ?? objective.object ?? "").toLowerCase().replace(/^the /, "").trim();
+    if (!objectName) return false;
+    const target = objective.objectRoomKey ?? objective.objectRoomName ?? null;
+    if (target !== from && target !== fromName) return false;
+    return (room?.objects ?? []).some((object) => object?.takeable && String(object.name ?? "").toLowerCase().includes(objectName));
+  }));
+
 /** The lowest-value carried item that is not needed by an active quest. */
 const packDrop = (self) => {
   const carried = (Number.isFinite(self?.inventory) ? self.inventory : 0) + (self?.worn ?? []).length;
@@ -402,7 +414,7 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     && (LIGHT.test(object.name)
       || (WEAPON.test(object.name) && (!hasStats || (object.damage ?? 0) > mainDamage))
       || (ARMOR.test(object.name) && (!hasStats || (object.armor ?? 0) > (self.equipment?.[object.slot]?.armor ?? 0)))));
-  if (roomGear.length) {
+  if (roomGear.length && !questTakeHere(self, room, from, fromName)) {
     const drop = packDrop(self);
     if (drop) return withRoute({ kind: "pack", label: `drop ${drop.name}`, reason: "pack full; make room for better gear", candidates: unique([`drop ${drop.name}`, "inventory"]) }, memory, from, from);
     return withRoute({
