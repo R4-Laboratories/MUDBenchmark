@@ -84,6 +84,7 @@ const huntRounds = (hunt, self) => Math.max(1, Math.ceil((hunt?.maxHp ?? hunt?.h
 /** A rough safety check: can this mobile be killed before it kills the agent? */
 const safeHunt = (hunt, self) => {
   if (!hunt?.room) return false;
+  if (/\btraining\b/i.test(String(hunt.name ?? ""))) return false;
   if ((hunt.level ?? 1) > (self?.level ?? 1)) return false;
   const rounds = huntRounds(hunt, self);
   if (rounds > 20) return false;
@@ -315,7 +316,9 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     const taken = rounds * Math.max(0, enemyDamage - (self.armor ?? 0));
     const maxHp = self.max_hp ?? 20;
     const damaged = (self.effects ?? []).some((effect) => ["burn", "bleed"].includes(effect.id));
+    const training = /\btraining\b/i.test(String(enemy.name ?? ""));
     const canWin = selfHp !== null && enemyHp !== null
+      && !training
       && rounds <= 20
       && selfHp >= Math.max(10, maxHp * 0.6)
       && taken < selfHp * 0.4

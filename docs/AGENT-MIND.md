@@ -671,3 +671,11 @@ A four-turn stub run validated the pipeline end to end: 4/4 commands sent, 1
 note stored after repeated writes were merged, 2 lessons stored, 1 zone, 0
 blocked, and a summary whose XP sources reconciled. The real 600-turn model
 comparison is the next evidence step; the server still holds no provider key.
+
+The first inspection with the new turn log re-read the best 1,883 XP run and
+found its last twelve turns on the 999-HP training dummy. The agent had enough
+damage that the old 20-round rule judged the dummy winnable, so combat focus
+kept offering a technique and the model kept taking it. A mobile named
+`training` is now excluded from winnable combat and from hunts regardless of
+the round estimate; the model still gets one practice attack, then the guard
+forces the flee. Gate covers the high-damage dummy case.

@@ -543,7 +543,10 @@ Rehearsed 2026-11-16:
   lessons typed. `NOTE:` and `LESSON:` entries carry a category tag, missing
   tags are inferred, and revised facts replace the stale entry instead of
   filling the list; `MIND:` groups them under `PLACE:`, `ROUTE:`, `DANGER:` and
-  so on. The system prompt gains a memory protocol: read the notes and lessons,
+  so on. A mobile whose name says `training` is never a winnable fight or a
+  hunt, even when the agent's damage would finish 999 HP inside 20 rounds, so a
+  high-level run flees the training dummy instead of spending its last turns
+  there. The system prompt gains a memory protocol: read the notes and lessons,
   write one durable note when something is learned, write one lesson after a
   failure, keep a short plan and reuse both next turn. `FOCUS` becomes advice
   rather than a cage: the model gets one informed detour per quest, hunt or
