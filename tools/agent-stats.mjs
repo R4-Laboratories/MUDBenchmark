@@ -75,7 +75,7 @@ export function summarizeRun({
     zones.add(zone);
     zoneVisits[zone] = (zoneVisits[zone] ?? 0) + 1;
   }
-  const loopRooms = Object.values(roomVisits).filter((visits) => visits >= 8).length;
+  const loopRooms = Object.values(roomVisits).filter((visits) => visits >= 8 && visits / Math.max(1, roomKeys.length) >= 0.1).length;
 
   const blockedByReason = {};
   for (const row of rows) {
