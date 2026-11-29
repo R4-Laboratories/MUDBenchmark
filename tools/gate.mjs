@@ -455,6 +455,12 @@ let webAI = { ok: true, why: [] };
   check(losingCombat.candidates.includes("flee") && losingCombat.candidates[0] === "flee" && losingCombat.losing === true, "a losing fight did not put flee first");
   const losingGuard = focusGuard({ focus: losingCombat, command: "technique bash", detours: 0, state: { room: { exits: [] } } });
   check(losingGuard.forced && losingGuard.command === "flee", "a losing fight allowed a technique instead of fleeing");
+  const dummyCombat = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, hp: 40, max_hp: 40, damage: 8, armor: 5, enemies: [{ name: "a training dummy", hp: 999, maxHp: 999, damage: 0 }], techniques: [], spells: [] }, room: { name: "The Training Yard", objects: [], exits: [], npcs: [] } }, memory: routeMemory });
+  check(dummyCombat.kind === "combat" && dummyCombat.losing === true && dummyCombat.candidates[0] === "flee", "an unkillable target was treated as winnable");
+  const dummyHunt = focusFor({ state: { self: { level: 5, xp: 1800, next_xp: 2000, hp: 40, max_hp: 40, damage: 8, armor: 5, enemies: [], active_quests: [], available_quests: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: { rooms: { A: {}, B: {} }, map: { A: { east: "B" }, B: {} }, hunts: [{ room: "B", name: "a training dummy", level: 1, maxHp: 999, damage: 0 }] }, mind: emptyMind() });
+  check(dummyHunt.kind !== "hunt", "the planner routed to an unkillable dummy");
+  const dummyAttack = validateCommand("attack a training dummy", { self: { damage: 8, enemies: [] }, room: { safe: false, npcs: [{ name: "a training dummy", hp: 999, maxHp: 999, aggression: 0 }], objects: [], exits: [], actors: [] } });
+  check(dummyAttack.ok === false, "an unkillable training dummy was attackable");
   check(needlessFlee.forced && needlessFlee.command === "technique bash", "the guard allowed a needless flee");
   const focusParty = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, enemies: [], party: null, active_quests: [], available_quests: [] }, room: { name: "The Winch Room", actors: ["ann"], npcs: [], objects: [], exits: [], actions: [], group_actions: [{ verb: "turn", target: "winch", size: 2 }] } }, memory: routeMemory });
   check(focusParty.kind === "party" && focusParty.candidates.includes("party invite ann"), "the focus planner did not form a party for a group action");
@@ -1012,6 +1018,16 @@ let accounts = { ok: true, why: [] };
   const world = loadWorld({ mode: "single" });
   let state = initialState(world.rooms, world.npcs, world.objects, world.start, world.climate, channelTable.channels);
   const run = (intents) => { const result = step({ state, rooms: world.rooms, intents }); state = result.state; return result.events; };
+  const dummyState = initialState(world.rooms, world.npcs, world.objects, 116, world.climate, channelTable.channels);
+  const dummy = dummyState.npcs.find((npc) => npc.id === "training-dummy");
+  const dummyActor = { id: "dummy-test", key: "dummy-test", name: "dummy-test", room: 116, level: 5, xp: 1000, hp: 40, maxHp: 40, mana: 8, maxMana: 8, visited: [116], quests: { active: [], completed: [] }, questCycles: {}, effects: [], wielding: null, guild: null, guildRank: null, spellbook: [] };
+  dummyState.actors = [dummyActor];
+  dummyState.engagements = [{ attackerId: dummyActor.id, targetId: dummy.id }];
+  const fled = step({ state: dummyState, rooms: world.rooms, intents: [{ kind: "flee", actorId: dummyActor.id, dir: "west", to: world.rooms[116].exits.west }] });
+  if (fled.state.actors.find((actor) => actor.id === dummyActor.id)?.xp !== 1000) {
+    accounts.ok = false;
+    accounts.why.push("fleeing the training dummy cost experience");
+  }
   run([{ kind: "join", actorId: "a", name: "agent" }]);
   run([{ kind: "register", actorId: "a", key: "alice", passwordHash: hash, salt }]);
   if (state.accounts.alice?.passwordHash !== hash) { accounts.ok = false; accounts.why.push("register did not write the password hash"); }

@@ -1802,7 +1802,9 @@ export function step({ state, rooms, intents, actions = [] }) {
       if (!to || to !== intent.to) continue;
       if ((rooms[to]?.minLevel ?? 0) > (actor.level ?? 1)) continue;
       const before = Number.isFinite(actor.xp) ? actor.xp : 0;
-      const penalty = before > 0 ? Math.max(1, Math.floor(before * 0.1)) : 0;
+      const otherId = engagement.attackerId === actor.id ? engagement.targetId : engagement.attackerId;
+      const other = (next.npcs ?? []).find((npc) => npc.id === otherId);
+      const penalty = other?.id === "training-dummy" ? 0 : (before > 0 ? Math.max(1, Math.floor(before * 0.1)) : 0);
       actor.xp = Math.max(0, before - penalty);
       actor.room = to;
       if (!actor.visited.includes(actor.room)) actor.visited.push(actor.room);

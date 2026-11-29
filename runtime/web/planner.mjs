@@ -85,8 +85,10 @@ const huntRounds = (hunt, self) => Math.max(1, Math.ceil((hunt?.maxHp ?? hunt?.h
 const safeHunt = (hunt, self) => {
   if (!hunt?.room) return false;
   if ((hunt.level ?? 1) > (self?.level ?? 1)) return false;
+  const rounds = huntRounds(hunt, self);
+  if (rounds > 20) return false;
   const hp = self?.hp ?? self?.max_hp ?? 20;
-  const taken = huntRounds(hunt, self) * Math.max(0, (hunt.damage ?? 0) - (self?.armor ?? 0));
+  const taken = rounds * Math.max(0, (hunt.damage ?? 0) - (self?.armor ?? 0));
   return taken < Math.max(1, hp) * 0.6;
 };
 
@@ -297,6 +299,7 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     const rounds = Math.ceil((enemyHp ?? 1) / Math.max(1, self.damage ?? 1));
     const taken = rounds * Math.max(0, enemyDamage - (self.armor ?? 0));
     const canWin = selfHp !== null && enemyHp !== null
+      && rounds <= 20
       && selfHp >= Math.max(8, (self.max_hp ?? 20) * 0.35)
       && taken < selfHp * 0.5;
     const focus = {
