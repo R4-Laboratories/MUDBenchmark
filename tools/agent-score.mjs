@@ -160,7 +160,15 @@ const ask = async (system, user) => {
 
 const weak = provider === "ollama" || /qwen|tiny|small|3b|1\.5b|0\.5b|phi|gemma/i.test(model);
 const profile = agentProfile({ fast: true, weak, reasoning: "medium" });
-const ruleset = createHash("sha256").update(buildSystemPrompt({ name, goal, fast: true, deliberate: false }) + JSON.stringify(profile)).digest("hex").slice(0, 16);
+const HARNESS_FILES = [
+  "runtime/web/agent-core.mjs", "runtime/web/planner.mjs", "runtime/web/mind.mjs",
+  "runtime/web/ai.mjs", "runtime/web/memory.mjs", "tools/agent-stats.mjs",
+];
+const harness = HARNESS_FILES.map((file) => readFileSync(join(process.cwd(), file), "utf8")).join("\n");
+const ruleset = createHash("sha256")
+  .update(`${harness}\n${buildSystemPrompt({ name, goal, fast: true, deliberate: false })}\n${JSON.stringify(profile)}`)
+  .digest("hex")
+  .slice(0, 16);
 const startedAt = Date.now();
 let ai;
 const core = createAgentCore({ name, goal, weak, strict, fast: true });
