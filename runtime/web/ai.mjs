@@ -214,8 +214,8 @@ Reply with exactly these six labelled lines:
 THOUGHT: ${deliberate ? "up to three sentences of private reasoning" : "one short sentence of private reasoning"}.
 PLAN: one concrete step you intend to take, or "none".
 REPLY: a short message to the director, or "none".
-NOTE: one durable note tagged [place|route|quest|person|danger|resource], or "none".
-LESSON: one durable rule tagged [combat|safety|route|gear|social|quest|food], or "none".
+NOTE: one durable note tagged with one of [place] [route] [quest] [person] [danger] [resource], or "none".
+LESSON: one durable rule tagged with one of [combat] [safety] [route] [gear] [social] [quest] [food], or "none".
 COMMAND: exactly one legal game command.
 
 Rules:
@@ -247,8 +247,8 @@ Reply with exactly these six sections, in this order:
 THOUGHT: one or two sentences of private reasoning about what you see and what you will do.
 PLAN: one concrete step you intend to take, or "none".
 REPLY: a short message to the director, the human watching you. Use "none" if there is nothing to say.
-NOTE: one durable note tagged [place|route|quest|person|danger|resource], or "none".
-LESSON: one durable rule tagged [combat|safety|route|gear|social|quest|food], or "none".
+NOTE: one durable note tagged with one of [place] [route] [quest] [person] [danger] [resource], or "none".
+LESSON: one durable rule tagged with one of [combat] [safety] [route] [gear] [social] [quest] [food], or "none".
 COMMAND: exactly one game command, on one line.
 
 Example reply:
@@ -884,8 +884,8 @@ Reply with exactly these six labelled lines and nothing else:
 THOUGHT: one short sentence.
 PLAN: one concrete step you intend to take, or "none".
 REPLY: none
-NOTE: one durable note tagged [place|route|quest|person|danger|resource], or none.
-LESSON: one durable rule tagged [combat|safety|route|gear|social|quest|food], or "none".
+NOTE: one durable note tagged with one of [place] [route] [quest] [person] [danger] [resource], or none.
+LESSON: one durable rule tagged with one of [combat] [safety] [route] [gear] [social] [quest] [food], or "none".
 COMMAND: one command.`;
   }
   return `TURN ${turn}
@@ -904,8 +904,8 @@ What is your next move? Reply with exactly these six labelled lines:
 THOUGHT: one short sentence.
 PLAN: one concrete step you intend to take, or "none".
 REPLY: none
-NOTE: one durable note tagged [place|route|quest|person|danger|resource], or none.
-LESSON: one durable rule tagged [combat|safety|route|gear|social|quest|food], or "none".
+NOTE: one durable note tagged with one of [place] [route] [quest] [person] [danger] [resource], or none.
+LESSON: one durable rule tagged with one of [combat] [safety] [route] [gear] [social] [quest] [food], or "none".
 COMMAND: one command.`;
 }
 

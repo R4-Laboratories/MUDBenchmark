@@ -233,6 +233,10 @@ let webAI = { ok: true, why: [] };
   check(/DANGER:/.test(mindPrompt(typedMind, { state: { self: { name: "bob" }, room: { name: "The Atrium" } } })), "the mind prompt did not group notes by category");
   addLesson(typedMind, "fleeing a fight at 20% HP wastes experience");
   check((typedMind.lessons ?? []).some((lesson) => /^\[(combat|safety)\]/.test(lesson)), "a lesson was stored without a category tag");
+  const pipeMind = emptyMind();
+  addNote(pipeMind, "[place|The Gilded Rat]");
+  addNote(pipeMind, "[other] [resource|a folded note]");
+  check(pipeMind.notes.includes("[place] The Gilded Rat") && pipeMind.notes.includes("[resource] a folded note"), "a pipe-style note tag was stored as syntax");
   const statWorld = { rooms: { 1: { id: 1, name: "The Atrium", zone: "temple" }, 2: { id: 2, name: "The Vault", zone: "vault" } }, npcs: [{ id: "rat", name: "a sewer rat", xp: 8 }] };
   const statSpans = [
     { name: "world.quest", "quest.id": "q1", "quest.action": "complete", "quest.name": "The Salt Rose", "world.tick": "10" },
@@ -355,8 +359,15 @@ let webAI = { ok: true, why: [] };
   check(packGuard.forced && packGuard.command === "drop a bent spoon", "the pack focus did not drop before a full-pack take");
   check(deliverHere.kind === "quest" && deliverHere.candidates[0] === "take the tide-stone", "a deliver objective at the object room did not take the object first");
   check(collectAway.kind === "quest" && collectAway.candidates[0] === "north", "a collect objective took an absent object before routing");
-  const shopScroll = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [{ id: "guild-ledger", name: "The Guild's Ledger", objective_details: [{ kind: "collect", text: "Carry the spell scroll", objectName: "a spell scroll", objectRoomName: "The Spellwright's Shop", done: false }] }], available_quests: [] }, room: { name: "The Spellwright's Shop", objects: [{ name: "a spell scroll", forSale: true, price: 12 }], exits: [], npcs: [] } }, memory: { rooms: { "The Spellwright's Shop": {} }, map: { "The Spellwright's Shop": {} } }, mind: emptyMind() });
-  check(shopScroll.kind === "quest" && shopScroll.candidates[0] === "buy a spell scroll", "a collect objective tried to take a for-sale quest item");
+  const shopQuest = { inventory_names: ["a grey cloak"], inventory_items: [{ name: "a grey cloak", value: 6, damage: 0, armor: 0, slot: null }], worn: [], wielding: null, coins: 10, enemies: [], active_quests: [{ id: "guild-ledger", name: "The Guild's Ledger", objective_details: [{ kind: "collect", text: "Carry the spell scroll", objectName: "a spell scroll", objectRoomName: "The Spellwright's Shop", done: false }] }], available_quests: [] };
+  const shopRoom = { name: "The Spellwright's Shop", objects: [{ name: "a spell scroll", forSale: true, price: 12 }], exits: [], npcs: [] };
+  const shopMemory = { rooms: { "The Spellwright's Shop": {} }, map: { "The Spellwright's Shop": {} } };
+  const shopScroll = focusFor({ state: { self: shopQuest, room: shopRoom }, memory: shopMemory, mind: emptyMind() });
+  const shopRich = focusFor({ state: { self: { ...shopQuest, coins: 12 }, room: shopRoom }, memory: shopMemory, mind: emptyMind() });
+  const scrollGuard = focusGuard({ focus: shopRich, command: "sell a grey cloak", detours: 0, state: { self: { coins: 10 }, room: shopRoom } });
+  check(shopScroll.kind === "quest" && shopScroll.candidates[0] === "sell a grey cloak", "an unaffordable quest item did not offer a sale first");
+  check(shopRich.kind === "quest" && shopRich.candidates[0] === "buy a spell scroll", "an affordable quest item did not offer buy");
+  check(!scrollGuard.forced, "an unaffordable quest purchase still forced the buy");
   const wanderingQuest = { self: { inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [{ id: "roof", name: "The High Walk", objective_details: [{ kind: "kill", text: "Kill a rat", npcName: "a rat", npcRoomName: "The Corridor", npcHomeName: "The Corridor", done: false }] }], available_quests: [] }, room: { name: "The Corridor", objects: [], exits: [{ dir: "south", room: "The Atrium" }], npcs: [] } };
   const wanderingFocus = focusFor({ state: wanderingQuest, memory: { rooms: { "The Corridor": {}, "The Atrium": {} }, map: { "The Corridor": { south: "The Atrium" }, "The Atrium": { north: "The Corridor" } } }, mind: emptyMind() });
   check(wanderingFocus.kind === "quest" && wanderingFocus.candidates.includes("search") && wanderingFocus.candidates.includes("wait"), "a wandering kill target made the planner leave its home room");
@@ -3822,6 +3833,7 @@ let shop = { ok: true, why: [] };
   check(spellShop?.keeper === "spellwright", "the Spellwright's Shop is missing or has no keeper");
   const spellScroll = world.objects.find((o) => o.id === "spell-scroll");
   check(spellScroll?.room === 37 && spellScroll.forSale === true && spellScroll.price === 12, "the Guild's Ledger spell scroll is not stocked for sale");
+  check(/you have %s/.test(verbTable.verbs.buy.messages.poor), "the buy refusal hides the coins the player has");
 
   run([{ kind: "join", actorId: "gate", name: "gate" }]);
   state.actors[0].room = 3;

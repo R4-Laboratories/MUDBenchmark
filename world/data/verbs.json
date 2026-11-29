@@ -250,7 +250,7 @@
         "others": "%a buys %o.",
         "missing": "The shop does not offer that.",
         "noShop": "There is no shop here.",
-        "poor": "You cannot afford %o (price %s).",
+        "poor": "You cannot afford %o (you have %s).",
         "stolen": "The %s is not for sale."
       }
     },
