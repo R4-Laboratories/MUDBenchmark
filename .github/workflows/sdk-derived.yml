@@ -1,0 +1,191 @@
+name: Publish the MUDBench SDK oracle image
+
+# Derived from the published mudbench-sdk base. Adds the pinned Hologram git
+# cache and the oracle dependencies that prismpm verify builds, without
+# rebuilding the Rust/Lean toolchain. The base inventory and tool binaries are
+# unchanged; only the cargo cache for the two Hologram-backed oracles is added.
+
+on:
+  push:
+    branches: [ai/sdk-derived]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  SDK_REPOSITORY: ghcr.io/r4-laboratories/mudbench-sdk
+  BASE_IMAGE: ghcr.io/r4-laboratories/mudbench-sdk@sha256:ac9e9f9a1a775900b0b81142cf245cf268ea4ae2d930c6d003718faee62a2d8a
+  CACHE_RELEASE: sdk-hologram-cache-2bda6a9a
+  CACHE_SHA256: 8199eef6237f1a6a7dfd4a57d30770380f0f59244058dc04db1c3e19157cfe38
+  FULL_SCRIPT_SHA256: 8aedd5fdc2946930ebf194db42a09ba1cdf6bdd96028cf570558440a6f6cee0c
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the pinned Hologram git cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/derived
+          gh release download "$CACHE_RELEASE" -R R4-Laboratories/prismpm -p hologram-git-cache.tar.gz -D /tmp/derived
+          echo "$CACHE_SHA256  /tmp/derived/hologram-git-cache.tar.gz" | sha256sum --check --strict
+      - name: Fetch the full oracle fetch script
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/R4-Laboratories/prismpm/3666dc0f9da56fcf066d96ec01cd9e14ec9a2974/scripts/fetch-oracle-cargo.sh" -o /tmp/derived/fetch-oracle-cargo.sh
+          echo "$FULL_SCRIPT_SHA256  /tmp/derived/fetch-oracle-cargo.sh" | sha256sum --check --strict
+      - name: Write the derived Dockerfile
+        run: |
+          cat > /tmp/derived/Dockerfile <<'EOF'
+          # syntax=docker/dockerfile:1.12
+          FROM ${BASE_IMAGE}
+          USER root
+          COPY hologram-git-cache.tar.gz /tmp/hologram-git-cache.tar.gz
+          COPY fetch-oracle-cargo.sh /opt/prismpm/share/conformance-root/scripts/fetch-oracle-cargo.sh
+          RUN mkdir -p /home/vscode/.cargo/git/db \
+              && tar -xzf /tmp/hologram-git-cache.tar.gz -C /home/vscode/.cargo/git/db \
+              && git config --global url."file:///home/vscode/.cargo/git/db/hologram-ab6b9bff1a591920".insteadOf "https://github.com/Hologram-Technologies/hologram" \
+              && cd /opt/prismpm/share/conformance-root \
+              && CARGO_NET_GIT_FETCH_WITH_CLI=true bash scripts/fetch-oracle-cargo.sh \
+              && chown -R 1000:1000 /home/vscode/.cargo \
+              && chmod -R a+rwX /home/vscode/.cargo \
+              && rm /tmp/hologram-git-cache.tar.gz
+          USER vscode
+          LABEL org.opencontainers.image.source="https://github.com/R4-Laboratories/MUDBenchmark" \
+                org.opencontainers.image.title="MUDBench SDK with the pinned Hologram oracle cache" \
+                org.opencontainers.image.description="prismpm 0.4.0, LexLean 0.4.0 and Lean 4.32.1 with the Hologram oracle dependencies for prismpm verify" \
+                org.opencontainers.image.version="0.4.0"
+          EOF
+          sed -i "s|\${BASE_IMAGE}|$BASE_IMAGE|" /tmp/derived/Dockerfile
+      - uses: docker/setup-buildx-action@v3
+        with:
+          version: v0.28.0
+          driver-opts: image=moby/buildkit@sha256:de10faf919fc71ba4eb1dd7bd6449566d012b0c9436b1c61bfee21d621b009aa
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build the derived image
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          docker buildx build --platform "linux/$ARCH" \
+            --file /tmp/derived/Dockerfile \
+            --output "type=registry,name=$SDK_REPOSITORY,push-by-digest=true,name-canonical=true,rewrite-timestamp=true,oci-mediatypes=true" \
+            --metadata-file "$RUNNER_TEMP/$ARCH-build.json" \
+            --provenance=false --sbom=false \
+            --build-arg SOURCE_DATE_EPOCH=0 \
+            --label org.opencontainers.image.created=1970-01-01T00:00:00Z \
+            --label org.opencontainers.image.revision=d6a2f1aa2cb6cdc19bfd7141fda326cde33d0f3e \
+            --label org.opencontainers.image.source=https://github.com/R4-Laboratories/MUDBenchmark \
+            --label org.opencontainers.image.version=0.4.0 \
+            /tmp/derived
+          python3 - "$RUNNER_TEMP/$ARCH-build.json" > "$RUNNER_TEMP/$ARCH.digest" <<'PY'
+          import json, sys
+          print(json.load(open(sys.argv[1]))["containerimage.digest"])
+          PY
+          cat "$RUNNER_TEMP/$ARCH.digest"
+      - name: Read the derived metadata
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          digest=$(cat "$RUNNER_TEMP/$ARCH.digest")
+          image="$SDK_REPOSITORY@$digest"
+          docker pull --platform "linux/$ARCH" "$image"
+          docker run --rm --platform "linux/$ARCH" --entrypoint cat "$image" /opt/prismpm/share/inventory.json > "$RUNNER_TEMP/$ARCH-inventory.json"
+          docker run --rm --platform "linux/$ARCH" --entrypoint cat "$image" /opt/prismpm/share/standards.lock > "$RUNNER_TEMP/$ARCH-standards.lock"
+          python3 - "$RUNNER_TEMP/$ARCH-inventory.json" <<'PY'
+          import json, sys
+          value = json.load(open(sys.argv[1]))
+          assert value["schema"] == "prismpm/sdk-inventory/1"
+          assert any(row["id"] == "prismpm" and row["version"] == "0.4.0" for row in value["artifacts"])
+          assert any(row["id"] == "lexlean" and row["version"] == "0.4.0" for row in value["artifacts"])
+          assert any(row["id"] == "lean" and row["version"] == "4.32.1" for row in value["artifacts"])
+          print("inventory carries prismpm 0.4.0, lexlean 0.4.0 and Lean 4.32.1")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: derived-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/${{ matrix.arch }}.digest
+            ${{ runner.temp }}/${{ matrix.arch }}-inventory.json
+            ${{ runner.temp }}/${{ matrix.arch }}-standards.lock
+            ${{ runner.temp }}/${{ matrix.arch }}-build.json
+          if-no-files-found: error
+          retention-days: 7
+
+  index:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: derived-*
+          path: ${{ runner.temp }}/derived
+          merge-multiple: true
+      - name: Install oras and log in
+        run: |
+          curl --fail --location --silent --show-error \
+            "https://github.com/oras-project/oras/releases/download/v1.3.0/oras_1.3.0_linux_amd64.tar.gz" \
+            --output /tmp/oras.tar.gz
+          echo "6cdc692f929100feb08aa8de584d02f7bcc30ec7d88bc2adc2054d782db57c64  /tmp/oras.tar.gz" | sha256sum --check --strict
+          tar -xzf /tmp/oras.tar.gz -C /usr/local/bin oras
+          echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Compose and publish the index
+        run: |
+          set -euo pipefail
+          amd64=$(cat "$RUNNER_TEMP/derived/amd64.digest")
+          arm64=$(cat "$RUNNER_TEMP/derived/arm64.digest")
+          oras manifest fetch "$SDK_REPOSITORY@$amd64" --output "$RUNNER_TEMP/amd64.manifest.json"
+          oras manifest fetch "$SDK_REPOSITORY@$arm64" --output "$RUNNER_TEMP/arm64.manifest.json"
+          python3 - "$amd64" "$arm64" "$RUNNER_TEMP" <<'PY'
+          import json, os, sys
+          amd64, arm64, root = sys.argv[1:]
+          manifests = []
+          for arch, digest in (("amd64", amd64), ("arm64", arm64)):
+              path = os.path.join(root, f"{arch}.manifest.json")
+              manifests.append({
+                  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                  "digest": digest,
+                  "size": os.path.getsize(path),
+                  "platform": {"architecture": arch, "os": "linux"},
+              })
+          index = {"schemaVersion": 2, "mediaType": "application/vnd.oci.image.index.v1+json", "manifests": manifests}
+          with open(os.path.join(root, "index.json"), "w", encoding="utf-8") as handle:
+              json.dump(index, handle, separators=(",", ":"))
+          PY
+          digest="sha256:$(sha256sum "$RUNNER_TEMP/index.json" | cut -d' ' -f1)"
+          echo "index digest: $digest"
+          oras manifest push "$SDK_REPOSITORY@$digest" "$RUNNER_TEMP/index.json"
+          oras manifest push "$SDK_REPOSITORY:0.4.0" "$RUNNER_TEMP/index.json"
+          oras manifest push "$SDK_REPOSITORY:latest" "$RUNNER_TEMP/index.json"
+          test "$(oras resolve "$SDK_REPOSITORY:0.4.0")" = "$digest"
+          printf '%s@%s\n' "$SDK_REPOSITORY" "$digest" | tee "$RUNNER_TEMP/sdk-image.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-published
+          path: |
+            ${{ runner.temp }}/sdk-image.txt
+            ${{ runner.temp }}/index.json
+            ${{ runner.temp }}/derived/*-inventory.json
+            ${{ runner.temp }}/derived/*-standards.lock
+            ${{ runner.temp }}/derived/*.digest
+          if-no-files-found: error
+          retention-days: 30

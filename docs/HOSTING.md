@@ -99,7 +99,7 @@ Reachability:
 Pinned build image, from `prismpm.lock`:
 
 ```
-ghcr.io/uor-foundation/prismpm-sdk-candidate@sha256:60226bc791d4c0e5613402a6be7e63f4963d3faf7f327befcf56fc0e41d0ce21
+ghcr.io/r4-laboratories/mudbench-sdk@sha256:1e4113feebc5cace95dbae37e35234748e8f73797b81ebe1397d436bb8eb25ab
 ```
 
 It is multi-arch (`linux/amd64`, `linux/arm64`) and carries `prismpm`,
@@ -107,9 +107,15 @@ It is multi-arch (`linux/amd64`, `linux/arm64`) and carries `prismpm`,
 the guest can be executed host-side, and OpenTelemetry export has a collector in
 the same image.
 
-Caveat to keep in view: PrismPM publishes v0.4.0 as an SDK *candidate*, and its
-README states plainly that it "is not an accepted production-system release". We
-depend on a candidate, so the digest is pinned and we expect to move.
+The image is the v0.4.0 runtime tree (prismpm 0.4.0, LexLean 0.4.0, Lean 4.32.1)
+built from `R4-Laboratories/prismpm@d6a2f1aa` by
+`.github/workflows/sdk-image.yml` and finished by
+`.github/workflows/sdk-derived.yml` with the pinned Hologram git cache
+(`sdk-hologram-cache-2bda6a9a`, commit `2bda6a9a`). The two Hologram-backed
+oracle drivers are built from that cache; the upstream git endpoint is not
+readable by hosted runners. The model and toolchains are unchanged. It is not
+an accepted production-system release, so the digest is pinned and we expect to
+move when the upstream package is republished.
 
 ### 2.3 PrismPM models deployment, not just the build
 
