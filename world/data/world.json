@@ -11207,6 +11207,12 @@
       "keeper": "innkeeper"
     },
     {
+      "id": "spellwright",
+      "room": 37,
+      "keeper": "spellwright",
+      "name": "The Spellwright's Shop"
+    },
+    {
       "id": "ember-forge",
       "room": 63,
       "keeper": "forge-master",

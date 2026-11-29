@@ -539,6 +539,37 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.98 (typed memory, agency and run telemetry) makes the Mind's notes and
+  lessons typed. `NOTE:` and `LESSON:` entries carry a category tag, missing
+  tags are inferred, and revised facts replace the stale entry instead of
+  filling the list; `MIND:` groups them under `PLACE:`, `ROUTE:`, `DANGER:` and
+  so on. A mobile whose name says `training` is never a winnable fight or a
+  hunt, even when the agent's damage would finish 999 HP inside 20 rounds, so a
+  high-level run flees the training dummy instead of spending its last turns
+  there. When no quest or offer is reachable, a guild-less level-3+ agent routes
+  to the known Mages' Guild and is offered `guild join mages`, which unlocks The
+  Guild's Ledger; the step follows the same one-detour rule. A collect objective
+  for a for-sale item now offers `buy` rather than a `take` the shop will
+  refuse, which is how The Guild's Ledger obtains the spell scroll. The
+  Spellwright's Shop is now a real shop, so its 12-coin scroll can actually be
+  bought; before this the quest item had a price but no keeper to sell it. The system prompt gains a memory protocol: read the notes and lessons,
+  write one durable note when something is learned, write one lesson after a
+  failure, keep a short plan and reuse both next turn. `FOCUS` becomes advice
+  rather than a cage: the model gets one informed detour per quest, hunt or
+  preparation step and is told to explain it in `PLAN`, while recovery, pack
+  making, equipping, taking, room actions, shops and every illegal or blocked
+  command remain hard. Strict mode keeps the old immediate lock for
+  comparison. `tools/agent-score.mjs` now writes per-turn NDJSON plus a run
+  summary, a transparent composite score and `--seed`/`ruleset` ids, and
+  `tools/agent-compare.mjs` ranks scorecards and warns when seeds or rule sets
+  differ. The summary covers commands, rooms and zones, loops, quests and their
+  timeline, XP sources, deaths and flees, combat, focus/forced/own-plan turns,
+  typed note and lesson reuse, plan changes, latency and tokens. Gate covers
+  note tagging and revision, grouping, the memory protocol, the one-detour
+  agency rule, safety forcing and the stat totals. World unchanged at 254
+  rooms / 17 zones / 25 quests / 114 mobiles / 270 objects. A four-turn stub run
+  validated the telemetry pipeline: 4/4 commands sent, one merged note, two
+  lessons, one zone, zero blocked, and XP sources that reconciled (MB-378);
 - v0.91.97 (quest and pack priority) fixes the pack loops the 600-turn
   level-6 runs exposed. An active collect or deliver item on the floor now
   outranks room gear, so the light focus cannot retake the item the pack just

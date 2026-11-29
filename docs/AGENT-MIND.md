@@ -603,3 +603,91 @@ adaptive-description plan in `docs/ROOM-PROSE.md`.
   it; the server smoke checks the route and the module text.
 - No real provider key is used in the Gate. A real DeepSeek/Groq session is the
   next evidence step; the missing machinery is what this release supplies.
+
+## Typed memory and model agency
+
+The Mind no longer stores flat note and lesson strings. Every entry carries a
+category tag:
+
+| Kind | Tags |
+| --- | --- |
+| note | `place`, `route`, `quest`, `person`, `danger`, `resource`, `plan`, `other` |
+| lesson | `combat`, `safety`, `route`, `gear`, `social`, `quest`, `food`, `other` |
+
+The model writes a tag itself (`NOTE: [danger] the red gate guard hits for 6`).
+When the tag is missing, `mind.mjs` infers one from keywords. Notes are merged
+by their first two meaningful words inside the same category, so revising a
+fact replaces it instead of filling the list with stale copies; lessons merge
+on three words. The limits are 16 notes and 20 lessons, and `MIND:` groups them
+under `PLACE:`, `ROUTE:`, `DANGER:` and so on. This makes the memory legible to
+both the model and the scorecard.
+
+The system prompt now carries a **memory protocol**: read `NOTES` and `LESSONS`
+before choosing, write one durable note when something is learned, write one
+lesson after a failure, keep a one-to-three step `PLAN`, and reuse both next
+turn. The protocol names the human play loop (read, update memory, check plan
+and pack, act, record the result) and is included in both the fast and full
+prompts.
+
+When no active quest or offer is reachable, the agent is at least level 3 and
+not yet in a guild, the planner routes to the known Mages' Guild and offers
+`guild join mages`; membership unlocks The Guild's Ledger, the level-3 guild
+quest. The action menu also lists the join command at each guild hall. This is
+one advised step, not a script: the agent walks there itself, and the step is
+forced only after the same one-detour rule as a quest.
+
+`FOCUS` is advice, not a cage. The planner still routes quests, hunts and
+preparation, but the model may take one informed detour per focus step when its
+own notes show a better legal move; it is told to say why in `PLAN`. Safety and
+housekeeping stay hard: recovery, pack making, equipping, taking a specific
+room item, a room action and a sale are sent immediately, as are illegal or
+blocked commands. Strict mode restores the immediate lock for comparison. The
+scorecard records `focusForced`, `ownPlan` and `detour` per turn and reports the
+`forced` / `ownPlan` percentages, so agency is measured rather than assumed.
+
+## Run telemetry
+
+`tools/agent-score.mjs` writes three artifacts:
+
+- `<out>.turns.ndjson`: one row per turn with the turn number, room and room
+  key, zone, plan / lesson / note, proposed and sent command, blocked flag,
+  focus kind and route, `focusForced`, `ownPlan`, `detour`, the observation, XP
+  and level before and after, HP before and after, tick, latency, prompt and
+  reply characters, and prompt and reply tokens (provider usage when present,
+  otherwise a four-characters-per-token estimate).
+- `<out>.summary.json`: the run summary and the composite score. It covers
+  turns, sent and blocked commands and reasons, command verbs, unique and
+  repeated rooms, zones, the top loop, quest completions and their timeline,
+  quests offered, level and XP, XP sources (quests, kills, flee/death losses,
+  other), deaths and flees with their timelines, attacks/hits/hit rate/damage,
+  pack high-water and full turns, low-HP turns, focus counts, memory
+  room/hunt/food/map counts, notes and lessons written/stored/used by
+  category, plan changes, and latency/token totals.
+- `<out>`: the legacy scorecard, now including the summary, score and final
+  character state, with the transcript for inspection.
+
+`--seed=N` sets the world tick, and the scorecard hashes the system prompt and
+agent profile into a `ruleset` id. Runs with the same seed and ruleset are
+comparable; `tools/agent-compare.mjs` ranks scorecards or summaries and prints
+a warning when the seed or rule set differs. The composite score is the plain
+sum of visible components (quests, level, XP, exploration, zones, memory use,
+with penalties for deaths, flee XP, blocked turns and loops), so any run can be
+re-scored from its transcript without a hidden model.
+
+A four-turn stub run validated the pipeline end to end: 4/4 commands sent, 1
+note stored after repeated writes were merged, 2 lessons stored, 1 zone, 0
+blocked, and a summary whose XP sources reconciled. A 300-turn planner-only
+stub (not a model) then exercised the full log: 11 quests, 38 rooms, 6 flees
+for 236 lost XP, 3 kills, and a 51-visit oscillation between The Drowned Cave
+and The Cave Mouth. The log made both the loop and the flee cost visible; the
+planner alone could not break the loop, which is exactly the work the model and
+its notes are for. The real 600-turn model comparison is the next evidence
+step; the server still holds no provider key.
+
+The first inspection with the new turn log re-read the best 1,883 XP run and
+found its last twelve turns on the 999-HP training dummy. The agent had enough
+damage that the old 20-round rule judged the dummy winnable, so combat focus
+kept offering a technique and the model kept taking it. A mobile named
+`training` is now excluded from winnable combat and from hunts regardless of
+the round estimate; the model still gets one practice attack, then the guard
+forces the flee. Gate covers the high-damage dummy case.
