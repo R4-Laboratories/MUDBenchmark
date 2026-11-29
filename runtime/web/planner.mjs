@@ -579,12 +579,14 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     } else if (objective.kind === "collect") {
       const objectName = objective.objectName ?? objective.object;
       const carried = (self.inventory_names ?? []).some((name) => name.toLowerCase().includes(String(objectName ?? "").replace(/^the /, "")));
+      const forSale = (room.objects ?? []).find((object) => object?.forSale
+        && String(object.name ?? "").toLowerCase().includes(String(objectName ?? "").toLowerCase().replace(/^the /, "")));
       target = carried ? from : (objective.objectRoomKey ?? objective.objectRoomName ?? from);
       if (carried) candidates.push("inventory");
       else if (target === from) {
         const drop = packDrop(self);
         if (drop) return withRoute({ kind: "pack", label: `drop ${drop.name}`, reason: "pack full; make room for the quest item", candidates: unique([`drop ${drop.name}`, "inventory"]) }, memory, from, from);
-        candidates.push(`take ${objectName}`);
+        candidates.push(forSale ? `buy ${objectName}` : `take ${objectName}`);
       } else candidates.push(routeFor(memory, from, target)[0] ?? "look");
       candidates.push("look");
     } else if (objective.kind === "deliver") {

@@ -548,7 +548,9 @@ Rehearsed 2026-11-16:
   high-level run flees the training dummy instead of spending its last turns
   there. When no quest or offer is reachable, a guild-less level-3+ agent routes
   to the known Mages' Guild and is offered `guild join mages`, which unlocks The
-  Guild's Ledger; the step follows the same one-detour rule. The system prompt gains a memory protocol: read the notes and lessons,
+  Guild's Ledger; the step follows the same one-detour rule. A collect objective
+  for a for-sale item now offers `buy` rather than a `take` the shop will
+  refuse, which is how The Guild's Ledger obtains the spell scroll. The system prompt gains a memory protocol: read the notes and lessons,
   write one durable note when something is learned, write one lesson after a
   failure, keep a short plan and reuse both next turn. `FOCUS` becomes advice
   rather than a cage: the model gets one informed detour per quest, hunt or
