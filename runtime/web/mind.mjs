@@ -8,8 +8,8 @@
 
 const VERSION = 1;
 const MAX_ATTEMPTS = 12;
-const MAX_LESSONS = 16;
-const MAX_NOTES = 12;
+const MAX_NOTES = 16;
+const MAX_LESSONS_CATEGORIZED = 20;
 const MAX_ROOMS = 14;
 
 export const emptyMind = () => ({
@@ -33,23 +33,81 @@ const clean = (text, max = 240) => String(text ?? "").replace(/\s+/g, " ").trim(
 const WEAPON = /sword|axe|mace|dagger|spear|hammer|staff|\bbow\b|knife|pick|blade|club/i;
 const ARMOR = /mail|plate|cloak|shield|helm|boots|gloves|bracers|apron|circlet|robe|hood|jerkin|cuirass|hauberk|mantle|charm|relic/i;
 
+// Memory is typed, not a flat transcript. A note is a fact the agent will act
+// on later; a lesson is a rule derived from an outcome. The tags let the model
+// find the right memory quickly and let the scorecard judge whether the memory
+// was concrete and reused.
+export const NOTE_CATEGORIES = ["place", "route", "quest", "person", "danger", "resource", "plan", "other"];
+export const LESSON_CATEGORIES = ["combat", "safety", "route", "gear", "social", "quest", "food", "other"];
+const NOTE_HINTS = [
+  ["plan", /\b(next|plan|then|return|come back|remember to|goal|first|after)\b/i],
+  ["quest", /\b(quest|objective|accept|complete|deliver|collect|find|bring|reward|sigil|word)\b/i],
+  ["danger", /\b(danger|guard|mob|attack|death|kill|hp|health|requires|level|gate|gas|dark|trap)\b/i],
+  ["person", /\b(npc|says|talk|guild|shopkeeper|keeper|archmage|owl|bard|player|clerk|captain)\b/i],
+  ["resource", /\b(coin|gold|price|buy|sell|shop|food|bread|stew|ale|herb|potion|pack|inventory)\b/i],
+  ["route", /\b(route|path|north|south|east|west|up|down|exit|door|bridge|ferry|stair|portal)\b/i],
+  ["place", /\b(room|vault|keep|tower|hall|cave|grove|market|temple|library|mine|drowned|silver|grey|atrium|well|glade)\b/i],
+];
+const LESSON_HINTS = [
+  ["combat", /\b(attack|fight|combat|strike|flee|enemy|mob|weapon|damage|hit)\b/i],
+  ["safety", /\b(hp|health|low|death|die|died|danger|safe|below|above|guard)\b/i],
+  ["route", /\b(route|path|north|south|east|west|up|down|exit|door|loop|stuck|circl)\b/i],
+  ["gear", /\b(wield|wear|armour|armor|weapon|shield|cloak|equip|pack)\b/i],
+  ["social", /\b(say|tell|talk|npc|player|guild|party|speech)\b/i],
+  ["quest", /\b(quest|objective|accept|deliver|collect|find|bring|reward)\b/i],
+  ["food", /\b(eat|drink|food|bread|stew|ale|herb|hunger|heal)\b/i],
+];
+const STOPWORDS = new Set(["the", "a", "an", "to", "of", "in", "at", "on", "for", "and", "or", "is", "are", "was", "be", "it", "this", "that", "with", "from", "by", "as", "my", "your", "you", "i", "do", "not", "if", "then", "when", "while", "here", "there"]);
+const meaningful = (text) => String(text ?? "").toLowerCase().split(/[^a-z0-9']+/).filter((word) => word.length > 2 && !STOPWORDS.has(word));
+const itemKey = (text, count = 2) => meaningful(text).slice(0, count).join(" ");
+
+function parseItem(text, categories, hints, fallback) {
+  const raw = String(text ?? "").trim();
+  const tagged = raw.match(/^\s*\[([a-z-]+)\]\s*(.+)$/i);
+  const body = clean(tagged ? tagged[2] : raw, 220);
+  if (!body || /^none[.!]?$/i.test(body)) return { category: fallback, body: "" };
+  let category = tagged ? String(tagged[1]).toLowerCase() : "";
+  if (!categories.includes(category)) {
+    category = hints.find(([, pattern]) => pattern.test(body))?.[0] ?? fallback;
+  }
+  return { category, body };
+}
+
+function writeItem(list, text, categories, hints, fallback, limit, keyWords) {
+  const { category, body } = parseItem(text, categories, hints, fallback);
+  if (!body) return list;
+  const tagged = `[${category}] ${body}`;
+  if (list.some((entry) => entry.toLowerCase() === tagged.toLowerCase())) return list;
+  const key = itemKey(body, keyWords);
+  const existing = key
+    ? list.findIndex((entry) => {
+      const prior = parseItem(entry, categories, hints, fallback);
+      return prior.category === category && itemKey(prior.body, keyWords) === key;
+    })
+    : -1;
+  if (existing >= 0) list[existing] = tagged;
+  else list.push(tagged);
+  if (list.length > limit) list.splice(0, list.length - limit);
+  return list;
+}
+
 export function addNote(mind, text) {
-  const note = clean(text, 220);
-  if (!note || /^none[.!]?$/i.test(note)) return mind;
-  mind.notes ??= [];
-  if (!mind.notes.includes(note)) mind.notes.push(note);
-  if (mind.notes.length > MAX_NOTES) mind.notes.splice(0, mind.notes.length - MAX_NOTES);
+  mind.notes = writeItem(mind.notes ?? [], text, NOTE_CATEGORIES, NOTE_HINTS, "other", MAX_NOTES, 2);
   return mind;
 }
 
 export function addLesson(mind, text) {
-  const lesson = clean(text, 220);
-  if (!lesson || /^none[.!]?$/i.test(lesson)) return mind;
-  mind.lessons ??= [];
-  if (!mind.lessons.includes(lesson)) mind.lessons.push(lesson);
-  if (mind.lessons.length > MAX_LESSONS) mind.lessons.splice(0, mind.lessons.length - MAX_LESSONS);
+  mind.lessons = writeItem(mind.lessons ?? [], text, LESSON_CATEGORIES, LESSON_HINTS, "other", MAX_LESSONS_CATEGORIZED, 3);
   return mind;
 }
+
+const groupedMemory = (items, categories, hints, fallback, count) => {
+  const parsed = (items ?? []).slice(-count).map((entry) => parseItem(entry, categories, hints, fallback)).filter((entry) => entry.body);
+  return categories.map((category) => {
+    const rows = parsed.filter((entry) => entry.category === category).map((entry) => entry.body);
+    return rows.length ? `${category.toUpperCase()}:\n${rows.map((row) => `- ${row}`).join("\n")}` : "";
+  }).filter(Boolean).join("\n");
+};
 
 const classifyOutcome = (observation = "", command = "") => {
   const text = String(observation ?? "");
@@ -217,12 +275,12 @@ export function mindPrompt(mind, { state = null, room = null } = {}) {
   lines.push(`IDENTITY: ${identity.name || state?.self?.name || "you"} · level ${identity.level ?? state?.self?.level ?? 1}${identity.title ? ` · ${identity.title}` : ""}${identity.guild ? ` · ${identity.guild}${identity.guildRank ? ` (${identity.guildRank})` : ""}` : ""} · ${identity.deaths ?? 0} deaths · ${identity.coins ?? 0} coins.`);
   if (mind.goal) lines.push(`GOAL: ${mind.goal}${state?.self?.completion?.achieved ? " · ACHIEVED" : ""}.`);
   if (mind.knownWord) lines.push(`KNOWN WORD: ${mind.knownWord.toUpperCase()} — answer it at the Shrine.`);
-  if ((mind.notes ?? []).length) lines.push(`NOTES:\n${mind.notes.slice(-MAX_NOTES).map((note) => `- ${note}`).join("\n")}`);
+  if ((mind.notes ?? []).length) lines.push(`NOTES:\n${groupedMemory(mind.notes, NOTE_CATEGORIES, NOTE_HINTS, "other", MAX_NOTES)}`);
   lines.push(`PLAN: ${mind.plan ? mind.plan.replace(/\.+$/, "") : "none yet; set one this turn"}.`);
   if (mind.last) lines.push(`LAST: ${mind.last.command} → ${mind.last.outcome}${mind.last.room ? ` in ${mind.last.room}` : ""}.`);
   const attempts = (mind.attempts ?? []).slice(-6).map((attempt) => `${attempt.command} → ${attempt.outcome}`);
   if (attempts.length) lines.push(`ATTEMPTS: ${attempts.join(" | ")}.`);
-  if ((mind.lessons ?? []).length) lines.push(`LESSONS:\n${mind.lessons.slice(-8).map((lesson) => `- ${lesson}`).join("\n")}`);
+  if ((mind.lessons ?? []).length) lines.push(`LESSONS:\n${groupedMemory(mind.lessons, LESSON_CATEGORIES, LESSON_HINTS, "other", 12)}`);
   const social = mind.social ?? {};
   const players = social.players ?? [];
   const npcs = social.npcs ?? [];

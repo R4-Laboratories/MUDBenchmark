@@ -539,6 +539,28 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.98 (typed memory, agency and run telemetry) makes the Mind's notes and
+  lessons typed. `NOTE:` and `LESSON:` entries carry a category tag, missing
+  tags are inferred, and revised facts replace the stale entry instead of
+  filling the list; `MIND:` groups them under `PLACE:`, `ROUTE:`, `DANGER:` and
+  so on. The system prompt gains a memory protocol: read the notes and lessons,
+  write one durable note when something is learned, write one lesson after a
+  failure, keep a short plan and reuse both next turn. `FOCUS` becomes advice
+  rather than a cage: the model gets one informed detour per quest, hunt or
+  preparation step and is told to explain it in `PLAN`, while recovery, pack
+  making, equipping, taking, room actions, shops and every illegal or blocked
+  command remain hard. Strict mode keeps the old immediate lock for
+  comparison. `tools/agent-score.mjs` now writes per-turn NDJSON plus a run
+  summary, a transparent composite score and `--seed`/`ruleset` ids, and
+  `tools/agent-compare.mjs` ranks scorecards and warns when seeds or rule sets
+  differ. The summary covers commands, rooms and zones, loops, quests and their
+  timeline, XP sources, deaths and flees, combat, focus/forced/own-plan turns,
+  typed note and lesson reuse, plan changes, latency and tokens. Gate covers
+  note tagging and revision, grouping, the memory protocol, the one-detour
+  agency rule, safety forcing and the stat totals. World unchanged at 254
+  rooms / 17 zones / 25 quests / 114 mobiles / 270 objects. A four-turn stub run
+  validated the telemetry pipeline: 4/4 commands sent, one merged note, two
+  lessons, one zone, zero blocked, and XP sources that reconciled (MB-378);
 - v0.91.97 (quest and pack priority) fixes the pack loops the 600-turn
   level-6 runs exposed. An active collect or deliver item on the floor now
   outranks room gear, so the light focus cannot retake the item the pack just

@@ -9,7 +9,8 @@
 // scorecard plus a JSONL transcript. No provider key is read by the game server.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import http from "node:http";
 import net from "node:net";
@@ -20,10 +21,11 @@ import { loadChannels } from "../runtime/channels.mjs";
 import { loadLevels } from "../runtime/levels.mjs";
 import { loadQuests } from "../runtime/quests.mjs";
 import { hashPassword } from "../runtime/accounts.mjs";
-import { requestFor, replyFrom } from "../runtime/web/ai.mjs";
+import { requestFor, replyFrom, buildSystemPrompt } from "../runtime/web/ai.mjs";
 import { agentProfile } from "../runtime/web/agent-profile.mjs";
 import { createAgentCore, beginTurn, decideTurn, recordTurn } from "../runtime/web/agent-core.mjs";
 import { seedMapFromLlms } from "../runtime/web/memory.mjs";
+import { summarizeRun } from "./agent-stats.mjs";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, value = "1"] = arg.replace(/^--/, "").split("=");
@@ -34,7 +36,9 @@ const base = args.get("base") ?? (provider === "deepseek" ? "https://api.deepsee
 const model = args.get("model") ?? (provider === "deepseek" ? "deepseek-flash" : "qwen2.5:3b");
 const turns = Math.max(1, Number(args.get("turns") ?? 200));
 const startRoom = Number(args.get("start") ?? 1);
-const goal = args.get("goal") ?? "Explore the world, complete quests, keep notes and stay alive. Use FOCUS, FRONTIER, the Mind and lessons.";
+const goal = args.get("goal") ?? "Explore the world, complete quests, keep your own notes and lessons, and stay alive. Use FOCUS as advice, not a cage.";
+const seed = Math.max(1, Number(args.get("seed") ?? 1));
+const strict = args.has("strict");
 const out = args.get("out") ?? `/tmp/agent-score-${provider}-${Date.now()}.json`;
 const password = "score-pass";
 const name = "score-ai";
@@ -58,6 +62,8 @@ const levels = loadLevels();
 const quests = loadQuests();
 const channels = loadChannels();
 const state = initialState(world.rooms, world.npcs, world.objects, startRoom, world.climate, channels.channels, levels.levels, quests.quests);
+const roomById = new Map(Object.entries(world.rooms).map(([id, room]) => [String(id), room]));
+const zoneByName = new Map(Object.values(world.rooms).map((room) => [String(room.name ?? ""), room.zone ?? null]));
 const { salt, hash } = hashPassword(password);
 state.accounts[name] = { kind: "legacy", name, characters: [name], passwordHash: hash, salt, tokenHash: null, retired: false, mergedInto: null };
 state.identities[name] = {
@@ -66,7 +72,7 @@ state.identities[name] = {
   maxMana: 8, questCycles: {}, ignored: [], title: null, memory: { facts: {} },
   duelWins: 0, duelLosses: 0, duelRating: 1000,
 };
-state.tick = Math.floor(Math.random() * 1_000_000);
+state.tick = seed;
 const dir = `/tmp/agent-score-${process.pid}`;
 mkdirSync(dir, { recursive: true });
 writeFileSync(join(dir, "state.json"), JSON.stringify(state));
@@ -139,7 +145,6 @@ const connect = async () => {
 
 const ask = async (system, user) => {
   const started = Date.now();
-  const profile = agentProfile({ fast: true, weak, reasoning: "medium" });
   const request = requestFor(provider, { base, model, key, ...profile }, system, [{ role: "user", content: user }]);
   const response = await fetch(request.url, {
     method: "POST",
@@ -149,12 +154,16 @@ const ask = async (system, user) => {
   });
   if (!response.ok) throw new Error(`${provider} ${response.status} ${(await response.text()).slice(0, 200)}`);
   const body = await response.json();
-  return { text: replyFrom(provider, body).text, latency: Date.now() - started };
+  const parsedReply = replyFrom(provider, body);
+  return { text: parsedReply.text, latency: Date.now() - started, usage: parsedReply.usage ?? null };
 };
 
 const weak = provider === "ollama" || /qwen|tiny|small|3b|1\.5b|0\.5b|phi|gemma/i.test(model);
+const profile = agentProfile({ fast: true, weak, reasoning: "medium" });
+const ruleset = createHash("sha256").update(buildSystemPrompt({ name, goal, fast: true, deliberate: false }) + JSON.stringify(profile)).digest("hex").slice(0, 16);
+const startedAt = Date.now();
 let ai;
-const core = createAgentCore({ name, goal, weak, strict: false, fast: true });
+const core = createAgentCore({ name, goal, weak, strict, fast: true });
 let observation = "";
 const transcript = core.transcript;
 
@@ -173,15 +182,40 @@ try {
     if (!stateNow) { await wait(300); continue; }
     const room = ai.room() || stateNow.room?.name;
     const turnData = beginTurn(core, { state: stateNow, observation, room, turn });
+    const promptChars = turnData.system.length + turnData.user.length;
     const reply = await ask(turnData.system, turnData.user);
     const decision = decideTurn(core, {
       reply: reply.text, state: stateNow, promptState: turnData.promptState,
       focus: turnData.focus, room: turnData.currentRoom, turn,
       preferExplore: turnData.preferExplore,
     });
+    const self = stateNow.self ?? null;
+    const roomKey = turnData.promptState?.room?.key ?? turnData.currentRoom;
+    const base = {
+      latencyMs: reply.latency,
+      promptChars,
+      replyChars: reply.text.length,
+      promptTokens: Number(reply.usage?.prompt_tokens ?? Math.ceil(promptChars / 4)),
+      replyTokens: Number(reply.usage?.completion_tokens ?? Math.ceil(reply.text.length / 4)),
+      xpBefore: Number(self?.xp ?? 0),
+      xpAfter: Number(self?.xp ?? 0),
+      levelBefore: Number(self?.level ?? 1),
+      levelAfter: Number(self?.level ?? 1),
+      hpBefore: self?.hp ?? null,
+      hpAfter: self?.hp ?? null,
+      tickAfter: Number(stateNow.tick ?? 0),
+      zone: zoneByName.get(String(roomKey)) ?? roomById.get(String(roomKey))?.zone ?? null,
+    };
+    const focusView = turnData.focus ? { kind: turnData.focus.kind, label: turnData.focus.label, target: turnData.focus.target ?? null, route: turnData.focus.route ?? [] } : null;
+    const questsView = (turnData.promptState?.self?.active_quests ?? []).map((quest) => ({ id: quest.id, name: quest.name }));
     if (decision.blocked) {
       observation = decision.observation;
-      transcript.push({ turn, plan: decision.parsed.plan, lesson: decision.parsed.lesson, command: decision.command, blocked: true, coach: decision.coach.feedback, observation, room: turnData.currentRoom, proposed: decision.parsed.command, focus: turnData.focus ? { kind: turnData.focus.kind, label: turnData.focus.label, target: turnData.focus.target ?? null, route: turnData.focus.route ?? [] } : null, activeQuests: (turnData.promptState?.self?.active_quests ?? []).map((quest) => ({ id: quest.id, name: quest.name })) });
+      transcript.push({
+        turn, plan: decision.parsed.plan, lesson: decision.parsed.lesson, note: decision.parsed.note,
+        command: decision.command, blocked: true, coach: decision.coach.feedback, observation,
+        room: turnData.currentRoom, roomKey, ...base, proposed: decision.parsed.command,
+        focus: focusView, activeQuests: questsView, focusForced: false, ownPlan: false, detour: 0,
+      });
       console.log(`turn ${turn}: BLOCKED ${decision.command} — ${decision.coach.feedback}`);
       await wait(200);
       continue;
@@ -190,11 +224,41 @@ try {
     ai.ws.send(`${decision.command}\n`);
     await wait(provider === "ollama" || provider === "bonsai" ? 900 : 1400);
     observation = ai.text().slice(before).replace(/#(?:state|tick|characters) .*\r?\n/g, "").trim().slice(0, 1500);
-    const tick = ai.state()?.tick ?? 0;
-    recordTurn(core, { command: decision.command, parsed: decision.parsed, coach: decision.coach, observation, room: turnData.currentRoom, tick, focusForced: decision.focusForced, preferExplore: decision.preferExplore, turn, focus: turnData.focus, activeQuests: turnData.promptState?.self?.active_quests });
+    const after = ai.state();
+    const tick = after?.tick ?? 0;
+    const row = recordTurn(core, {
+      command: decision.command, parsed: decision.parsed, coach: decision.coach, observation,
+      room: turnData.currentRoom, roomKey, tick, focusForced: decision.focusForced,
+      ownPlan: decision.ownPlan, detour: decision.detour, preferExplore: decision.preferExplore,
+      turn, focus: turnData.focus, activeQuests: turnData.promptState?.self?.active_quests,
+    });
+    Object.assign(row, base, {
+      xpAfter: Number(after?.self?.xp ?? base.xpBefore),
+      levelAfter: Number(after?.self?.level ?? base.levelBefore),
+      hpAfter: after?.self?.hp ?? null,
+      tickAfter: tick,
+    });
     if (turn % 20 === 0) console.log(`turn ${turn}: ${turnData.currentRoom} · ${decision.command}`);
   }
   const final = ai.state()?.self ?? null;
+  const endedAt = Date.now();
+  const spans = [];
+  try {
+    for (const line of readFileSync(join(dir, "spans.jsonl"), "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      try { spans.push(JSON.parse(line)); } catch {}
+    }
+  } catch {}
+  const summary = summarizeRun({
+    provider, model, weak, seed, ruleset,
+    profile: { fast: profile.fast, weak: profile.weak, reasoning: profile.reasoning },
+    transcript, initial, final, identity: final, world, quests: quests.quests,
+    levels: levels.levels, memory: core.memory, mind: core.mind, spans, startedAt, endedAt,
+  });
+  const turnsPath = out.replace(/\.json$/i, "") + ".turns.ndjson";
+  writeFileSync(turnsPath, transcript.map((entry) => JSON.stringify(entry)).join("\n") + (transcript.length ? "\n" : ""));
+  const summaryPath = out.replace(/\.json$/i, "") + ".summary.json";
+  writeFileSync(summaryPath, JSON.stringify(summary, null, 2));
   const sent = transcript.filter((entry) => !entry.blocked);
   const rooms = sent.map((entry) => entry.room).filter(Boolean);
   const counts = {};
@@ -209,7 +273,14 @@ try {
   const reasons = {};
   for (const entry of transcript) if (entry.coach) reasons[entry.coach] = (reasons[entry.coach] ?? 0) + 1;
   const scorecard = {
-    provider, model, weak, turns: transcript.length, sent: sent.length, blocked: transcript.length - sent.length,
+    provider, model, weak, seed, ruleset, startedAt, endedAt,
+    turns: transcript.length, sent: sent.length, blocked: transcript.length - sent.length,
+    score: summary.score,
+    progress: summary.progress,
+    stats: {
+      rooms: summary.rooms, focus: summary.focus, memory: summary.memory,
+      latency: summary.latency, commands: summary.commands, blockedByReason: summary.blockedByReason,
+    },
     plans: transcript.filter((entry) => entry.plan).length, lessons: transcript.filter((entry) => entry.lesson).length,
     uniqueRooms: new Set(rooms).size, topRoom: topRoom[0], topRoomVisits: topRoom[1], maxSameRoomStreak: maxStreak,
     finalRoom: final?.room?.name ?? ai.room(), level: [initial?.level ?? null, final?.level ?? null],
@@ -228,7 +299,7 @@ try {
     transcript,
   };
   writeFileSync(out, JSON.stringify(scorecard, null, 2));
-  console.log(JSON.stringify({ out, provider, model, turns: scorecard.turns, sent: scorecard.sent, blocked: scorecard.blocked, plans: scorecard.plans, lessons: scorecard.lessons, uniqueRooms: scorecard.uniqueRooms, quests: scorecard.quests, deaths: scorecard.deaths, preferExplore: scorecard.preferExplore, topRoom: scorecard.topRoom, topRoomVisits: scorecard.topRoomVisits }, null, 2));
+  console.log(JSON.stringify({ out, summary: summaryPath, turnsLog: turnsPath, provider, model, seed, score: scorecard.score.total, turns: scorecard.turns, sent: scorecard.sent, blocked: scorecard.blocked, plans: scorecard.plans, lessons: scorecard.lessons, uniqueRooms: scorecard.uniqueRooms, quests: scorecard.quests, level: scorecard.level, xp: scorecard.xp, deaths: scorecard.deaths, flees: summary.progress.flees, notes: summary.memory.notes.stored, lessonsStored: summary.memory.lessons.stored, preferExplore: scorecard.preferExplore, topRoom: scorecard.topRoom, topRoomVisits: scorecard.topRoomVisits }, null, 2));
 } catch (error) {
   console.error(serverLog.slice(-2000));
   console.error(error.stack ?? error.message);

@@ -711,8 +711,18 @@ export function focusGuard({ focus = null, command = "", detours = 0, state = nu
     }
   }
   const concrete = !["look", "inventory", "quests", "score", "map"].includes(candidate);
-  if (strict || (["quest", "quest offer", "hunt", "recover", "prep", "equip", "take", "pack", "action", "shop"].includes(focus.kind) && concrete)) return { command: candidate, detours: 0, forced: true };
+  // Safety and housekeeping are immediate. The bigger choice — which quest,
+  // hunt, prep or route to follow — gets one sanctioned detour so the model can
+  // act on its own notes and plan. The strict mode removes the detour.
+  const safety = ["recover", "pack"].includes(focus.kind);
+  const housekeeping = ["equip", "take", "action", "shop"].includes(focus.kind);
+  const advised = ["quest", "quest offer", "hunt", "prep"].includes(focus.kind);
+  if (strict || ((safety || housekeeping) && concrete)) return { command: candidate, detours: 0, forced: true };
   const next = (Number(detours) || 0) + 1;
+  if (advised && concrete) {
+    if (next < 2) return { command, detours: next, forced: false };
+    return { command: candidate, detours: 0, forced: true };
+  }
   if (next < 2) return { command, detours: next, forced: false };
   return { command: candidate, detours: 0, forced: true };
 }
@@ -722,6 +732,7 @@ export function focusPrompt(focus) {
   const lines = [`FOCUS: ${focus.kind} — ${focus.label}.`];
   if (focus.reason) lines.push(`WHY: ${focus.reason}.`);
   if (focus.routeText) lines.push(`ROUTE: ${focus.routeText}.`);
+  lines.push("ADVICE: FOCUS is a suggestion; your NOTES may know a better legal step. Say why in PLAN.");
   if ((focus.candidates ?? []).length) lines.push(`CANDIDATES: ${focus.candidates.join(" | ")}.`);
   return lines.join("\n");
 }

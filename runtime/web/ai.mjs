@@ -163,7 +163,8 @@ const VERBS = new Set([
 
 export const DEFAULT_GOAL =
   "Explore the temple, the town and the wilds. Find the Vault word and answer at the Shrine. " +
-  "Grow stronger, take on quests, and make the run interesting to watch. Stay alive.";
+  "Grow stronger, take on quests, keep your own notes and lessons, and make the run interesting to watch. " +
+  "Use FOCUS as advice, not a cage. Stay alive.";
 
 export const GOALS = {
   explorer: {
@@ -198,6 +199,14 @@ export const GOALS = {
   },
 };
 
+const MEMORY_PROTOCOL = `MEMORY PROTOCOL — this memory is yours:
+- The MIND block is your own memory. Read NOTES and LESSONS before choosing; both persist across turns.
+- Write ONE NOTE when you learn something durable: a room or exit, a quest step, an NPC, a danger, a price or a route. Tag it [place], [route], [quest], [person], [danger] or [resource]. Name the room, NPC, item or number. When it changes, write the new note; do not repeat the old one.
+- Write ONE LESSON after a failure: tag [combat], [safety], [route], [gear], [social], [quest] or [food]. Say what happened and the rule for next time.
+- PLAN is yours: one to three concrete steps. Update it when the situation changes.
+- FOCUS is advice from a planner that cannot read your NOTES. If your memory shows a better legal step, take it and say why in PLAN. Only the game rules and the safety guards are hard: never attack below 60% HP, and eat or flee a losing fight.
+- The human play loop: read the room and the last result, update the MIND, check PLAN/QUESTS/PACK, choose one step, act, and write down what the result taught you.`;
+
 export function buildSystemPrompt({ name = "scout", goal = DEFAULT_GOAL, fast = false, deliberate = false } = {}) {
   if (fast) {
     return `You are ${name}, an autonomous player in MUDBench. You may reason when the situation needs it; this turn is ${deliberate ? "deliberate" : "direct"}.
@@ -205,8 +214,8 @@ Reply with exactly these six labelled lines:
 THOUGHT: ${deliberate ? "up to three sentences of private reasoning" : "one short sentence of private reasoning"}.
 PLAN: one concrete step you intend to take, or "none".
 REPLY: a short message to the director, or "none".
-NOTE: one durable note for later (a goal, discovery, promise or plan), or "none".
-LESSON: one durable rule learned from the last result, or "none".
+NOTE: one durable note tagged [place|route|quest|person|danger|resource], or "none".
+LESSON: one durable rule tagged [combat|safety|route|gear|social|quest|food], or "none".
 COMMAND: exactly one legal game command.
 
 Rules:
@@ -216,9 +225,11 @@ Rules:
 - Use only what ROOM, STATE, MIND, R4 CONTEXT, MEMORY, QUESTS, PACK, COMBAT, SOCIAL and DIRECTOR show.
 - COMBAT: attack only starts the fight. Once COMBAT is present, rounds happen automatically; do not repeat attack. Use a technique, eat/drink, cast mend, or flee. Check your HP.
 - GEAR: after taking a weapon, wield it; after taking armour, wear it. Use score/equipment to compare.
-- PLAN and LESSON are saved. Follow the PLAN and reuse LESSONS; if a command failed, change the approach instead of repeating it.
+- PLAN and LESSON are saved. Follow your PLAN and reuse LESSONS; if a command failed, change the approach instead of repeating it.
 - Use NOTE for long-term memory. It is saved and shown to you next turn; read NOTES before choosing.
 - If no quest is active, follow FRONTIER to the nearest unvisited room instead of revisiting the same 15-20 rooms.
+
+${MEMORY_PROTOCOL}
 - Death is brutal: you lose 50% of current XP and one level, including to another player. Avoid fights beyond your level.
 - The run is beaten by reaching max level, completing every quest and finding every hidden way. The completion command shows the tally. Moderator/immortal mode is not implemented.
 - Some doors need two players; ask in say/global and wait for help. Use party invite/accept to group; party members in the same room share kill XP and quest credit. A hidden Night Market rogue can hide; moving or acting reveals them, and detect reveals hidden players.
@@ -236,16 +247,16 @@ Reply with exactly these six sections, in this order:
 THOUGHT: one or two sentences of private reasoning about what you see and what you will do.
 PLAN: one concrete step you intend to take, or "none".
 REPLY: a short message to the director, the human watching you. Use "none" if there is nothing to say.
-NOTE: one durable note for later (a goal, discovery, social promise or plan), or "none".
-LESSON: one durable rule learned from the last result, or "none".
+NOTE: one durable note tagged [place|route|quest|person|danger|resource], or "none".
+LESSON: one durable rule tagged [combat|safety|route|gear|social|quest|food], or "none".
 COMMAND: exactly one game command, on one line.
 
 Example reply:
 THOUGHT: The plaque says the Vault keeps the word, and the Vault is north then east. I will head north first.
 PLAN: Walk north to the Corridor, then east to the Vault.
 REPLY: Going to the Vault.
-NOTE: Goal: read the Vault word, then answer at the Shrine.
-LESSON: read the plaque before walking; it names the route.
+NOTE: [quest] The True Word: read the Vault, then answer amber at the Shrine.
+LESSON: [route] The plaque names the route; read it before walking.
 COMMAND: north
 
 Rules:
@@ -257,9 +268,11 @@ Rules:
 - SOCIAL: players are in the room; NPCs are the world's characters. say <text> is room speech (everyone hears); tell <player> <text> is private and only players receive it; talk <npc> starts NPC dialogue. NPCs never answer tells.
 - COMBAT: attack only starts the fight. Once COMBAT is present, rounds happen automatically; do not repeat attack. Use a technique, eat/drink, cast mend, or flee. Check your HP.
 - GEAR: after taking a weapon, wield it; after taking armour, wear it. Use score/equipment to compare.
-- PLAN and LESSON are saved. Follow the PLAN and reuse LESSONS; if a command failed, change the approach instead of repeating it.
+- PLAN and LESSON are saved. Follow your PLAN and reuse LESSONS; if a command failed, change the approach instead of repeating it.
 - Use NOTE for long-term memory: goals, discoveries, social commitments, plans. It is saved and shown next turn; read NOTES before choosing.
 - If no quest is active, follow FRONTIER to the nearest unvisited room instead of revisiting the same 15-20 rooms.
+
+${MEMORY_PROTOCOL}
 - Death is brutal: you lose 50% of current XP and one level, including to another player. Avoid fights beyond your level.
 - The run is beaten by reaching max level, completing every quest and finding every hidden way. The completion command shows the tally. Moderator/immortal mode is not implemented.
 - Some doors need two players; ask in say/global and wait for help. Use party invite/accept to group; party members in the same room share kill XP and quest credit. A hidden Night Market rogue can hide; moving or acting reveals them, and detect reveals hidden players.
@@ -865,8 +878,8 @@ Reply with exactly these six labelled lines and nothing else:
 THOUGHT: one short sentence.
 PLAN: one concrete step you intend to take, or "none".
 REPLY: none
-NOTE: one durable note, or none.
-LESSON: one durable rule learned from the last result, or "none".
+NOTE: one durable note tagged [place|route|quest|person|danger|resource], or none.
+LESSON: one durable rule tagged [combat|safety|route|gear|social|quest|food], or "none".
 COMMAND: one command.`;
   }
   return `TURN ${turn}
@@ -885,8 +898,8 @@ What is your next move? Reply with exactly these six labelled lines:
 THOUGHT: one short sentence.
 PLAN: one concrete step you intend to take, or "none".
 REPLY: none
-NOTE: one durable note, or none.
-LESSON: one durable rule learned from the last result, or "none".
+NOTE: one durable note tagged [place|route|quest|person|danger|resource], or none.
+LESSON: one durable rule tagged [combat|safety|route|gear|social|quest|food], or "none".
 COMMAND: one command.`;
 }
 

@@ -44,7 +44,7 @@ import { AREA_PERIOD, BASE_HP, HP_PER_LEVEL, armorOf, attackRoll, checkpointIden
 import { join } from "node:path";
 import { buildCandidates } from "./candidate.mjs";
 import { PROVIDERS, DEFAULT_GOAL, GOALS, buildSystemPrompt, buildUserPrompt, buildActionMenu, normalizeBase, parseBrain, readSseText, requestFor, replyFrom, trimHistory, validateCommand, repairCommand, coachCommand, coachAction, coachFallback, coachFallbackDue, isThrottledStatus, retryAfterMs, throttleWaitMs, throttlePlan } from "../runtime/web/ai.mjs";
-import { emptyMind, updateMind, mindPrompt, addLesson } from "../runtime/web/mind.mjs";
+import { emptyMind, updateMind, mindPrompt, addLesson, addNote } from "../runtime/web/mind.mjs";
 import { focusFor, focusPrompt, focusGuard } from "../runtime/web/planner.mjs";
 import { emptyMemory, noteRoom, noteHunts, noteFoods, rememberResult, memoryPrompt, loopWarning, breakLoop, shouldBreakLoop, pathTo, nextStep, routeHint, nearestTarget, seedMap, seedMapFromLlms, observedCommandSuccess, frontier } from "../runtime/web/memory.mjs";
 import { verifyPrismSession, verifyPersonaOwner, verifyPrismAction, verifySessionKey, sessionWithinWindow } from "../runtime/prism-auth.mjs";
@@ -56,6 +56,7 @@ import { readSpanTail, redactSpans, summarizeSpans } from "../runtime/spans.mjs"
 import { PLAYER_SPAN_NAMES, selectPlayerLines } from "../runtime/telemetry.mjs";
 import { admissionAdmits, decodeAdmissionRequest } from "./admission.mjs";
 import { measureCandidates } from "./measure.mjs";
+import { summarizeRun, formatCompare } from "./agent-stats.mjs";
 import { normalizePrismId, ownerAllowed, rebindPlan, tokenHash } from "../runtime/rebind.mjs";
 import { deleteLegacy } from "./delete-legacy.mjs";
 import { MAX_STREAM_DELAY, PVP_STREAM_DELAY, normalizeStreamEvent, publicStreamText, streamDelay } from "../runtime/stream.mjs";
@@ -217,6 +218,50 @@ let webAI = { ok: true, why: [] };
   const planParsed = parseBrain("THOUGHT: look\nPLAN: read the plaque\nREPLY: none\nNOTE: none\nLESSON: read before walking\nCOMMAND: look");
   check(planParsed.plan === "read the plaque" && planParsed.lesson === "read before walking", "the parser lost PLAN or LESSON");
   check(/PLAN: one concrete step/.test(buildSystemPrompt({ name: "scout", fast: true })) && /LESSON: one durable rule/.test(buildSystemPrompt({ name: "scout" })), "the system prompt lost PLAN or LESSON");
+  check(/MEMORY PROTOCOL/.test(buildSystemPrompt({ name: "scout", fast: true })) && /FOCUS is advice/.test(buildSystemPrompt({ name: "scout" })), "the prompt lost the memory protocol or focus advice");
+  check(/ADVICE:/.test(focusPrompt({ kind: "quest", label: "go", candidates: ["north"] })), "the focus prompt no longer says it is advice");
+  const typedMind = emptyMind();
+  addNote(typedMind, "The Atrium plaque names the Vault");
+  check((typedMind.notes ?? []).length && /^\[(place|quest)\]/i.test(typedMind.notes[0]), "a note was stored without a category tag");
+  addNote(typedMind, "[place] The Atrium plaque names the Vault word");
+  check(typedMind.notes.length === 1 && /Vault word/.test(typedMind.notes[0]), "a repeated note was not merged");
+  addNote(typedMind, "[place] The Atrium plaque names the Vault");
+  check(typedMind.notes.length === 1 && /names the Vault/.test(typedMind.notes[0]), "a revised note was duplicated");
+  addNote(typedMind, "[danger] the red gate guard hits for 6");
+  addNote(typedMind, "[danger] the red gate guard hits for 7");
+  check(typedMind.notes.filter((note) => /red gate guard/.test(note)).length === 1 && /hits for 7/.test(typedMind.notes.join(" ")), "a changed danger note was duplicated instead of revised");
+  check(/DANGER:/.test(mindPrompt(typedMind, { state: { self: { name: "bob" }, room: { name: "The Atrium" } } })), "the mind prompt did not group notes by category");
+  addLesson(typedMind, "fleeing a fight at 20% HP wastes experience");
+  check((typedMind.lessons ?? []).some((lesson) => /^\[(combat|safety)\]/.test(lesson)), "a lesson was stored without a category tag");
+  const statWorld = { rooms: { 1: { id: 1, name: "The Atrium", zone: "temple" }, 2: { id: 2, name: "The Vault", zone: "vault" } }, npcs: [{ id: "rat", name: "a sewer rat", xp: 8 }] };
+  const statSpans = [
+    { name: "world.quest", "quest.id": "q1", "quest.action": "complete", "quest.name": "The Salt Rose", "world.tick": "10" },
+    { name: "world.combat", "actor.id": "1", "target.id": "rat", outcome: "hit", damage: "4" },
+    { name: "world.combat", "actor.id": "1", "target.id": "rat", outcome: "killed", damage: "3" },
+  ];
+  const statTranscript = [
+    { turn: 1, command: "read plaque", room: "The Atrium", roomKey: "1", plan: "Find the vault", note: "[place] The Atrium plaque names the Vault", xpBefore: 300, xpAfter: 300, levelBefore: 3, levelAfter: 3, latencyMs: 100, promptChars: 1000, replyChars: 100 },
+    { turn: 2, command: "north", room: "The Vault", roomKey: "2", plan: "read the plaque in the Vault", note: "[route] The Vault is north of the Atrium", xpBefore: 300, xpAfter: 300, levelBefore: 3, levelAfter: 3, latencyMs: 120, promptChars: 1100, replyChars: 110 },
+    { turn: 3, command: "attack a sewer rat", room: "The Vault", roomKey: "2", plan: "", note: "none", xpBefore: 300, xpAfter: 308, levelBefore: 3, levelAfter: 3, latencyMs: 140 },
+    { turn: 4, command: "flee", observation: "You flee south, losing 10 experience.", room: "The Vault", roomKey: "2", note: "none", xpBefore: 308, xpAfter: 298, levelBefore: 3, levelAfter: 3, latencyMs: 130 },
+    { turn: 5, command: "north", observation: "You die, and wake at the start. You lose 50 experience.", room: "The Atrium", roomKey: "1", note: "none", xpBefore: 298, xpAfter: 248, levelBefore: 3, levelAfter: 3, latencyMs: 90 },
+    { turn: 6, command: "north", blocked: true, coach: "no exit north", room: "The Atrium", roomKey: "1", note: "none", xpBefore: 248, xpAfter: 248, levelBefore: 3, levelAfter: 3, latencyMs: 80 },
+  ];
+  const runStats = summarizeRun({
+    provider: "test", model: "stub", seed: 7, ruleset: "rules-1", transcript: statTranscript,
+    initial: { xp: 300, level: 3 }, final: { xp: 368, level: 4, deaths: 1, quests: { active: 0, completed: 1 } },
+    world: statWorld, quests: [{ id: "q1", name: "The Salt Rose", rewards: { xp: 120 } }], levels: [], spans: statSpans,
+    memory: { rooms: {}, hunts: [], foods: [], map: {} },
+    mind: { notes: ["[place] The Atrium plaque names the Vault", "[route] The Vault is north of the Atrium"], lessons: ["[route] Read the plaque before walking"], plan: "Find the vault" },
+  });
+  check(runStats.progress.quests.completed === 1 && runStats.progress.quests.xp === 120, "the run summary lost quest completion or quest XP");
+  check(runStats.progress.kills === 1 && runStats.progress.killXp === 8, "the run summary lost the kill or its XP");
+  check(runStats.progress.flees === 1 && runStats.progress.fleeXp === 10 && runStats.progress.deaths === 1 && runStats.progress.deathXp === 50, "the run summary lost flee or death cost");
+  check(runStats.progress.xpSources.other === 0 && runStats.progress.xpSources.lost === 60, "the XP sources did not reconcile");
+  check(runStats.rooms.unique === 2 && runStats.rooms.zones === 2 && runStats.blocked === 1 && runStats.blockedByReason["no exit north"] === 1, "the run summary lost room, zone or blocked stats");
+  check(runStats.memory.notes.written === 2 && runStats.memory.notes.stored === 2 && runStats.memory.notes.quality.used >= 1, "the run summary lost memory writing or reuse");
+  check(runStats.score.total === Object.values(runStats.score.components).reduce((sum, value) => sum + value, 0), "the composite score is not the sum of its components");
+  check(/Different world seeds/.test(formatCompare([runStats, { ...runStats, seed: 8 }])), "the comparison did not warn about different seeds");
   const mindState = { self: { name: "bob", level: 3, hp: 8, max_hp: 20, deaths: 1, coins: 4, completion: { maxLevel: 10, questsTotal: 25, puzzlesTotal: 25 }, enemies: [{ name: "a rat", hp: 2, maxHp: 4 }], wielding: null, worn: [], inventory_names: ["a short sword", "a leather jerkin"], techniques: [{ id: "bash" }] }, room: { name: "The Atrium", actors: ["ann"], npcs: [{ name: "a large bard" }] } };
   const mind = emptyMind();
   updateMind(mind, { state: mindState, observation: "You see no such target.", command: "say a large bard hello", validation: { ok: false, reason: "say is room speech" }, room: "The Atrium", tick: 1 });
@@ -335,7 +380,16 @@ let webAI = { ok: true, why: [] };
   const hereHunt = focusFor({ state: { ...huntState, room: { ...huntState.room, name: "The Undercroft", npcs: [{ name: "a sewer rat", aggression: 35, level: 1, hp: 10, maxHp: 10, damage: 1 }] } }, memory: { ...huntRoute, rooms: { ...huntRoute.rooms, "The Undercroft": {} }, hunts: [{ room: "The Undercroft", name: "a sewer rat", level: 1, hp: 10, maxHp: 10, damage: 1 }] }, mind: emptyMind() });
   check(hereHunt.kind === "hunt" && hereHunt.candidates[0] === "attack a sewer rat", "the planner did not attack a safe mobile in the room");
   const huntGuard = focusGuard({ focus: { kind: "hunt", label: "H", route: ["east"], candidates: ["east"] }, command: "look", detours: 0, state: { room: { exits: [{ dir: "east" }] } } });
-  check(huntGuard.forced && huntGuard.command === "east", "a safe hunt did not take its route step immediately");
+  const huntForced = focusGuard({ focus: { kind: "hunt", label: "H", route: ["east"], candidates: ["east"] }, command: "look", detours: 1, state: { room: { exits: [{ dir: "east" }] } } });
+  check(!huntGuard.forced && huntGuard.detours === 1, "a safe hunt did not allow the agent one informed detour");
+  check(huntForced.forced && huntForced.command === "east", "a safe hunt did not take its route step after the detour");
+  const questGuard = focusGuard({ focus: { kind: "quest", label: "Q", route: ["north"], candidates: ["north"] }, command: "look", detours: 0, state: { room: { exits: [{ dir: "north" }] } } });
+  const questForced = focusGuard({ focus: { kind: "quest", label: "Q", route: ["north"], candidates: ["north"] }, command: "look", detours: 1, state: { room: { exits: [{ dir: "north" }] } } });
+  const strictQuestGuard = focusGuard({ focus: { kind: "quest", label: "Q", route: ["north"], candidates: ["north"] }, command: "look", detours: 0, strict: true, state: { room: { exits: [{ dir: "north" }] } } });
+  check(!questGuard.forced && questForced.forced, "a quest step did not allow exactly one detour");
+  check(strictQuestGuard.forced, "strict mode stopped forcing the focus step");
+  const safetyGuard = focusGuard({ focus: { kind: "recover", label: "eat", route: [], candidates: ["eat a loaf of bread"] }, command: "look", detours: 0, state: { room: { exits: [] } } });
+  check(safetyGuard.forced && safetyGuard.command === "eat a loaf of bread", "safety recovery stopped being forced");
   const hurtState = { self: { level: 4, xp: 790, next_xp: 1500, hp: 12, max_hp: 35, damage: 4, armor: 2, coins: 0, inventory_names: ["a loaf of bread"], worn: [], wielding: "a short sword", enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Storeroom", objects: [], exits: [{ dir: "west", room: "The Gilded Rat" }], npcs: [] } };
   const hurtHunt = focusFor({ state: { self: { level: 5, xp: 1800, next_xp: 2000, hp: 10, max_hp: 40, damage: 8, armor: 5, enemies: [], active_quests: [], available_quests: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: { rooms: { A: {}, B: {} }, map: { A: { east: "B" }, B: {} }, hunts: [{ room: "B", name: "a red gate guard", level: 4, maxHp: 22, damage: 3 }] }, mind: emptyMind() });
   const hurtCombat = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, hp: 10, max_hp: 40, damage: 8, armor: 5, enemies: [{ name: "a red gate guard", hp: 22, maxHp: 22, damage: 3 }], techniques: [], spells: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: routeMemory });
@@ -440,6 +494,7 @@ let webAI = { ok: true, why: [] };
   check(doorKey.kind === "prep" && doorKey.candidates[0] === "unlock door", "the keyed deep door was not unlocked");
   check(doorOpen.kind === "quest" && doorOpen.route.join(",") === "down,east,north", "the open deep door did not route to the drowned library");
   const prepGuard = focusGuard({ focus: saltBuy, command: "look", detours: 0, state: { room: { exits: [] } } });
+  const prepForced = focusGuard({ focus: saltBuy, command: "look", detours: 1, state: { room: { exits: [] } } });
   check(saltAway.kind === "prep" && saltAway.candidates[0] === "south" && /ferry token/.test(saltAway.label), "the salt quest did not route to the token shop");
   check(saltBuy.kind === "prep" && saltBuy.candidates[0] === "buy a mistfall ferry token", "the salt quest did not buy the ferry token");
   check(saltLantern.kind === "prep" && saltLantern.candidates[0] === "buy a storm lantern", "the salt quest did not buy the lantern");
@@ -456,7 +511,7 @@ let webAI = { ok: true, why: [] };
   const saltReturn = focusFor({ state: { self: { ...saltSelf, active_quests: [saltReturnQuest] }, room: { name: "The Captain's Cabin", zone: "mistfall", objects: [], exits: [{ dir: "north", room: "The Hold" }], npcs: [] } }, memory: { ...saltIslandMemory, rooms: { ...saltIslandMemory.rooms, "The Captain's Cabin": {} } }, mind: emptyMind() });
   check(saltReturn.kind === "prep" && saltReturn.candidates[0] === "north" && /1\/6/.test(saltReturn.label), "the return hold route did not start");
   check(saltBroke.kind !== "prep", "a broke agent looped on an unaffordable ferry token");
-  check(prepGuard.forced && prepGuard.command === "buy a mistfall ferry token", "quest preparation did not take its concrete step");
+  check(!prepGuard.forced && prepForced.forced && prepForced.command === "buy a mistfall ferry token", "quest preparation did not take its concrete step after the detour");
   const combatGuard = focusGuard({ focus: { kind: "combat", label: "survive a rat", candidates: ["technique bash", "flee"] }, command: "west", detours: 0, state: { room: { exits: [{ dir: "west" }] } } });
   const combatFlee = focusGuard({ focus: { kind: "combat", label: "survive a rat", candidates: ["technique bash", "flee"] }, command: "flee", detours: 0, state: { room: { exits: [{ dir: "west" }] } } });
   check(combatGuard.forced && combatGuard.command === "technique bash", "a combat focus let the agent walk away from the fight");
@@ -506,7 +561,7 @@ let webAI = { ok: true, why: [] };
   check(exploreFocus.kind === "explore" && exploreFocus.candidates[0] === "east" && /C/.test(exploreFocus.label), "the planner did not route to the frontier");
   const noteMind = emptyMind();
   updateMind(noteMind, { parsed: { note: "Remember the amber door." }, state: { self: { name: "bob" }, room: { name: "A" } }, room: "A" });
-  check(noteMind.notes.includes("Remember the amber door.") && mindPrompt(noteMind, { state: { self: { name: "bob" } } }).includes("NOTES"), "the Mind did not keep the model's note");
+  check(noteMind.notes.some((note) => /^\[[a-z-]+\] Remember the amber door\./.test(note)) && mindPrompt(noteMind, { state: { self: { name: "bob" } } }).includes("NOTES"), "the Mind did not keep the model's note");
   const focusSwitch = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [{ id: "word", name: "The True Word", objective_details: [{ kind: "answer", text: "Answer at the Shrine", done: false }] }], available_quests: [{ id: "bread", name: "Bread for the Shop", level: 1, giverRoomName: "C" }] }, room: { name: "A", objects: [], exits: [{ dir: "east", room: "C" }], npcs: [] } }, memory: { rooms: { A: {}, C: {} }, map: { A: { east: "C" }, C: { west: "A" } } } });
   check(focusSwitch.kind === "quest offer" && focusSwitch.label.includes("Bread") && focusSwitch.candidates[0] === "east", "the focus planner did not switch from an unanswerable objective to a reachable offer");
   const wordMind = emptyMind();
@@ -555,9 +610,10 @@ let webAI = { ok: true, why: [] };
   const guard2 = focusGuard({ focus: { kind: "explore", label: "E", route: ["east"], candidates: ["east"] }, command: "look", detours: 1, state: { room: { exits: [{ dir: "east" }] } } });
   check(!guard1.forced && guard1.detours === 1 && guard2.forced && guard2.command === "east", "the focus lock did not override two detours");
   const questStrict = focusGuard({ focus: { kind: "quest", label: "Q", route: ["east"], candidates: ["east"] }, command: "north", detours: 0, state: { room: { exits: [{ dir: "east" }, { dir: "north" }] } } });
-  const offerStrict = focusGuard({ focus: { kind: "quest offer", label: "O", route: ["east"], candidates: ["east"] }, command: "north", detours: 0, state: { room: { exits: [{ dir: "east" }, { dir: "north" }] } } });
+  const questStrict2 = focusGuard({ focus: { kind: "quest", label: "Q", route: ["east"], candidates: ["east"] }, command: "north", detours: 1, state: { room: { exits: [{ dir: "east" }, { dir: "north" }] } } });
+  const offerStrict = focusGuard({ focus: { kind: "quest offer", label: "O", route: ["east"], candidates: ["east"] }, command: "north", detours: 1, state: { room: { exits: [{ dir: "east" }, { dir: "north" }] } } });
   const exploreLax = focusGuard({ focus: { kind: "explore", label: "E", route: ["east"], candidates: ["east"] }, command: "north", detours: 0, state: { room: { exits: [{ dir: "east" }, { dir: "north" }] } } });
-  check(questStrict.forced && questStrict.command === "east", "a committed quest route did not take its step immediately");
+  check(!questStrict.forced && questStrict.detours === 1 && questStrict2.forced && questStrict2.command === "east", "a committed quest route did not take its step after one detour");
   check(offerStrict.forced && offerStrict.command === "east", "a quest offer route did not take its step immediately");
   check(!exploreLax.forced, "the quest lock leaked into ordinary exploration");
   const strictGuard = focusGuard({ focus: { kind: "explore", label: "E", route: ["north"], candidates: ["north"] }, command: "look", detours: 1, state: { room: { exits: [{ dir: "north" }] } }, strict: true });

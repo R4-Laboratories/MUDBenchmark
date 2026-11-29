@@ -9,7 +9,7 @@ import { emptyMemory, rememberResult, memoryPrompt, breakLoop, shouldBreakLoop, 
 import { focusFor, focusPrompt, focusGuard } from "./planner.mjs";
 import { buildSystemPrompt, buildUserPrompt, buildActionMenu, parseBrain, coachCommand, coachAction, coachFallbackDue } from "./ai.mjs";
 
-export const DEFAULT_GOAL = "Explore the world, complete quests, keep notes and stay alive. Use FOCUS, FRONTIER, the Mind and lessons.";
+export const DEFAULT_GOAL = "Explore the world, complete quests, keep your own notes and lessons, and stay alive. Use FOCUS as advice, not a cage.";
 
 export function createAgentCore({
   name = "agent",
@@ -119,6 +119,8 @@ export function decideTurn(core, { reply = "", state = null, promptState = null,
   const lock = focusGuard({ focus, command, detours: core.focusDetours, state: promptState, strict: core.strict, memory: core.memory, distance });
   core.focusDetours = lock.detours;
   if (lock.forced) command = lock.command;
+  const candidate = focus?.route?.[0] ?? (focus?.candidates ?? [])[0] ?? null;
+  const ownPlan = !lock.forced && Boolean(candidate) && command !== candidate;
   core.lastCommand = command;
   core.lastParsed = parsed;
   core.lastValidation = coach.validation;
@@ -127,11 +129,11 @@ export function decideTurn(core, { reply = "", state = null, promptState = null,
   core.commandRoomKey = promptState?.room?.key ?? core.commandRoom;
   core.commandExits = state?.room?.exits ?? [];
   core.recent = [...core.recent, command].slice(-12);
-  return { blocked: false, command, parsed, coach, focusForced: lock.forced, preferExplore };
+  return { blocked: false, command, parsed, coach, focusForced: lock.forced, ownPlan, detour: lock.detours, preferExplore };
 }
 
 /** Record the observation produced by the command just sent. */
-export function recordTurn(core, { command = null, parsed = null, coach = null, observation = "", room = null, tick = 0, focusForced = false, preferExplore = false, turn = 0, focus = null, activeQuests = [] } = {}) {
+export function recordTurn(core, { command = null, parsed = null, coach = null, observation = "", room = null, roomKey = null, tick = 0, focusForced = false, ownPlan = false, detour = 0, preferExplore = false, turn = 0, focus = null, activeQuests = [] } = {}) {
   if (command) {
     core.lastCommand = command;
     core.lastParsed = parsed;
@@ -141,8 +143,8 @@ export function recordTurn(core, { command = null, parsed = null, coach = null, 
     core.tick = tick;
   }
   core.transcript.push({
-    turn, plan: parsed?.plan ?? "", lesson: parsed?.lesson ?? "", command, blocked: false,
-    coach: coach?.feedback || null, focusForced, observation, room, preferExplore,
+    turn, plan: parsed?.plan ?? "", lesson: parsed?.lesson ?? "", note: parsed?.note ?? "", command, blocked: false,
+    coach: coach?.feedback || null, focusForced, ownPlan, detour, observation, room, roomKey, preferExplore,
     proposed: parsed?.command ?? null,
     focus: focus ? { kind: focus.kind, label: focus.label, target: focus.target ?? null, route: focus.route ?? [] } : null,
     activeQuests: (activeQuests ?? []).map((quest) => ({ id: quest.id, name: quest.name })),
