@@ -173,7 +173,7 @@ export function noteRoom(memory, room, exits = [], name = null) {
   for (const exit of Array.isArray(exits) ? exits : []) {
     const dir = typeof exit === "string" ? exit : exit?.dir;
     const target = typeof exit === "string" ? null : exit?.key ?? exit?.room ?? null;
-    if (!dir) continue;
+    if (!dir || entry.blocked?.[dir]) continue;
     entry.exits ??= {};
     entry.exits[dir] = target;
   }
@@ -302,8 +302,12 @@ export function rememberResult(memory, { room, name = null, command, observation
   if (/^(north|south|east|west|up|down|n|s|e|w|u|d)$/.test(direction)
     && /no\s+(north|south|east|west|up|down)\s+exit|you can(?:'|no)t go|not that way|requires level|must be level|not high enough/i.test(safeObservation)) {
     const dir = direction.length === 1 ? { n: "north", s: "south", e: "east", w: "west", u: "up", d: "down" }[direction] : direction;
+    const required = Number(/requires level (\d+)/i.exec(safeObservation)?.[1] ?? 0);
+    const target = entry.exits?.[dir] ?? memory.map?.[room]?.[dir] ?? null;
     if (memory.map?.[room]) delete memory.map[room][dir];
     if (entry.exits?.[dir]) delete entry.exits[dir];
+    entry.blocked ??= {};
+    entry.blocked[dir] = { level: required, target };
   }
   indexNote(memory, { text: safeObservation, room, command, tick });
   indexSocial(memory, { text: safeObservation, room, tick });

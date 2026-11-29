@@ -286,6 +286,19 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
   const room = state?.room ?? {};
   const from = room.key ?? room.name ?? null;
   const fromName = room.name ?? displayRoom(from);
+  const fromEntry = memory?.rooms?.[from];
+  if (fromEntry?.blocked) {
+    for (const [dir, gate] of Object.entries(fromEntry.blocked)) {
+      const required = typeof gate === "object" ? (gate?.level ?? 0) : Number(gate) || 0;
+      if (required > 0 && (self.level ?? 1) >= required) {
+        if (gate?.target) {
+          memory.map ??= {};
+          memory.map[from] = { ...(memory.map[from] ?? {}), [dir]: gate.target };
+        }
+        delete fromEntry.blocked[dir];
+      }
+    }
+  }
   const enemies = self.enemies ?? [];
   if (enemies.length) {
     const enemy = enemies[0];
@@ -630,7 +643,8 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     .filter(([command, entry]) => /^(north|south|east|west|up|down|n|s|e|w|u|d)$/i.test(command) && (entry.stale ?? 0) > 0)
     .map(([command]) => command));
   const recent = new Set((memory?.trail ?? []).slice(-6));
-  const fresh = exits.filter((exit) => exit?.dir && !staleDirs.has(exit.dir));
+  const blockedDirs = new Set(Object.keys(current?.blocked ?? {}));
+  const fresh = exits.filter((exit) => exit?.dir && !staleDirs.has(exit.dir) && !blockedDirs.has(exit.dir));
   const unseen = fresh.find((exit) => exit?.room && !memory?.rooms?.[exit.room]);
   const notRecent = fresh.find((exit) => !exit?.room || !recent.has(exit.room));
   const exit = unseen?.dir ?? notRecent?.dir ?? fresh[0]?.dir ?? exits[0]?.dir ?? "look";
