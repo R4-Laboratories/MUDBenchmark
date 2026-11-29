@@ -1,6 +1,6 @@
 # Next work
 
-Baseline: **v0.91.100**. The world has 254 rooms, 17 zones, 25 quests, 114 mobiles
+Baseline: **v0.91.101**. The world has 254 rooms, 17 zones, 25 quests, 114 mobiles
 and 270 objects. The run has a recorded win condition: level 10, all 25 quests
 and all 25 hidden ways, with the permanent Worldbreaker title. R4 memory, command grounding, scorecards
 and the public stats surface are live; signups are open. Every AI key is
@@ -133,7 +133,7 @@ memory or prompt system.
 | v0.91.98 | Typed notes/lessons and memory protocol, advice-first focus with one detour and safety locks, per-turn NDJSON, run summary/composite score, `--seed`/`ruleset` and multi-model compare; training-dummy exit, Mages' Guild join, for-sale quest purchase and the Spellwright shop | **done** (MB-378) |
 | v0.91.99 | Pipe/nested memory-tag parsing and discrete prompt tags, shop refusal wording, sale-before-buy and the unaffordable-buy guard | **done** (MB-380) |
 | v0.91.100 | Colon and nested memory-tag parsing for the tags a real model writes | **done** (MB-382) |
-| v0.91.101 | Loop-break command precedence over the focus step; Bonsai 200-turn evidence 0 → 5 quests | **in progress** (MB-384) |
+| v0.91.101 | Loop-break command precedence over the focus step; Bonsai 200-turn evidence 0 → 5 quests | **done** (MB-384) |
 | backlog | Longer DeepSeek/Groq evidence; moderator/immortal decision; larger PvP sample; federation rework | optional |
 
 ## What is next
