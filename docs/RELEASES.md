@@ -539,6 +539,20 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.101 (loop-break precedence) lets the loop guard win. The guard ran before
+  the focus step, but `focusGuard` then overwrote its fresh exit with the same
+  route candidate. Any agent that complied with the focus at one end of a
+  two-room cycle reset the detour counter, so the forced step never arrived; a
+  200-turn Bonsai run spent 196 turns on First Steps between Market Square and
+  The Gilded Rat with 0 quests and 4 rooms. A loop-break command now skips the
+  focus step for that turn, so the agent takes the fresh exit. On the fix the
+  same 200-turn Bonsai seed completed First Steps, A Word in the Hall, Bread for
+  the Shop, The True Word and A Curled Scroll: 5 quests, 22 rooms, 420 XP, 0
+  deaths, 2 flees and score 707 (the stuck run scored 181). It accepted The
+  Vault Guardian and ended with it active, 0 kills, still wielding a practice
+  sword. Gate covers a loop-break command outranking a forced focus step. World
+  unchanged at 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects
+  (MB-384);
 - v0.91.100 (memory tag punctuation) accepts `[person: the innkeeper]` and a
   nested `[place] [person: a market woman]` as well as the pipe form, so the
   colon tags the second qwen run invented are no longer stored as `other`. The
