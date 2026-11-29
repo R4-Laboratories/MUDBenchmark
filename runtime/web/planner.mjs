@@ -326,7 +326,7 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
       label: `survive ${enemy.name}`,
       reason: canWin ? "this fight is winnable; see it through" : "this fight is not winnable at this HP; leave it",
       candidates: unique([
-        canWin ? null : "flee",
+        canWin ? null : (food ? `${/\bale\b|tankard/i.test(food) ? "drink" : "eat"} ${food}` : "flee"),
         technique ? `technique ${technique}` : null,
         food ? `${/\bale\b|tankard/i.test(food) ? "drink" : "eat"} ${food}` : null,
         (self.spells ?? []).includes("mend") ? "cast mend" : null,
