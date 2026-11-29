@@ -211,18 +211,25 @@ try {
       levelAfter: Number(self?.level ?? 1),
       hpBefore: self?.hp ?? null,
       hpAfter: self?.hp ?? null,
+      maxHp: self?.max_hp ?? null,
+      coins: Number(self?.coins ?? 0),
+      nextXp: self?.next_xp ?? null,
+      deathsSoFar: Number(self?.deaths ?? 0),
+      pack: (self?.inventory_names ?? []).length,
+      enemies: (self?.enemies ?? []).length,
       tickAfter: Number(stateNow.tick ?? 0),
       zone: zoneByName.get(String(roomKey)) ?? roomById.get(String(roomKey))?.zone ?? null,
     };
     const focusView = turnData.focus ? { kind: turnData.focus.kind, label: turnData.focus.label, target: turnData.focus.target ?? null, route: turnData.focus.route ?? [] } : null;
     const questsView = (turnData.promptState?.self?.active_quests ?? []).map((quest) => ({ id: quest.id, name: quest.name }));
+    const offersView = (turnData.promptState?.self?.available_quests ?? []).map((quest) => ({ id: quest.id, name: quest.name, level: quest.level ?? null }));
     if (decision.blocked) {
       observation = decision.observation;
       transcript.push({
         turn, plan: decision.parsed.plan, lesson: decision.parsed.lesson, note: decision.parsed.note,
         command: decision.command, blocked: true, coach: decision.coach.feedback, observation,
         room: turnData.currentRoom, roomKey, ...base, proposed: decision.parsed.command,
-        focus: focusView, activeQuests: questsView, focusForced: false, ownPlan: false, detour: 0,
+        focus: focusView, activeQuests: questsView, availableQuests: offersView, focusForced: false, ownPlan: false, detour: 0,
       });
       console.log(`turn ${turn}: BLOCKED ${decision.command} — ${decision.coach.feedback}`);
       await wait(200);
@@ -239,6 +246,7 @@ try {
       room: turnData.currentRoom, roomKey, tick, focusForced: decision.focusForced,
       ownPlan: decision.ownPlan, detour: decision.detour, preferExplore: decision.preferExplore,
       turn, focus: turnData.focus, activeQuests: turnData.promptState?.self?.active_quests,
+      availableQuests: turnData.promptState?.self?.available_quests,
     });
     Object.assign(row, base, {
       xpAfter: Number(after?.self?.xp ?? base.xpBefore),

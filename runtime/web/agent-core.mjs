@@ -133,7 +133,7 @@ export function decideTurn(core, { reply = "", state = null, promptState = null,
 }
 
 /** Record the observation produced by the command just sent. */
-export function recordTurn(core, { command = null, parsed = null, coach = null, observation = "", room = null, roomKey = null, tick = 0, focusForced = false, ownPlan = false, detour = 0, preferExplore = false, turn = 0, focus = null, activeQuests = [] } = {}) {
+export function recordTurn(core, { command = null, parsed = null, coach = null, observation = "", room = null, roomKey = null, tick = 0, focusForced = false, ownPlan = false, detour = 0, preferExplore = false, turn = 0, focus = null, activeQuests = [], availableQuests = [] } = {}) {
   if (command) {
     core.lastCommand = command;
     core.lastParsed = parsed;
@@ -148,6 +148,7 @@ export function recordTurn(core, { command = null, parsed = null, coach = null, 
     proposed: parsed?.command ?? null,
     focus: focus ? { kind: focus.kind, label: focus.label, target: focus.target ?? null, route: focus.route ?? [] } : null,
     activeQuests: (activeQuests ?? []).map((quest) => ({ id: quest.id, name: quest.name })),
+    availableQuests: (availableQuests ?? []).map((quest) => ({ id: quest.id, name: quest.name, level: quest.level ?? null })),
   });
   return core.transcript.at(-1);
 }

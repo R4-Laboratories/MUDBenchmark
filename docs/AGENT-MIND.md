@@ -651,9 +651,10 @@ scorecard records `focusForced`, `ownPlan` and `detour` per turn and reports the
 - `<out>.summary.json`: the run summary and the composite score. It covers
   turns, sent and blocked commands and reasons, command verbs, unique and
   repeated rooms, zones, the top loop, quest completions and their timeline,
-  level and XP, XP sources (quests, kills, flee/death losses, other), deaths and
-  flees with their timelines, attacks/hits/hit rate/damage, focus counts,
-  memory room/hunt/food/map counts, notes and lessons written/stored/used by
+  quests offered, level and XP, XP sources (quests, kills, flee/death losses,
+  other), deaths and flees with their timelines, attacks/hits/hit rate/damage,
+  pack high-water and full turns, low-HP turns, focus counts, memory
+  room/hunt/food/map counts, notes and lessons written/stored/used by
   category, plan changes, and latency/token totals.
 - `<out>`: the legacy scorecard, now including the summary, score and final
   character state, with the transcript for inspection.

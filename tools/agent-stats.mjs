@@ -105,6 +105,12 @@ export function summarizeRun({
     const turn = tick ? rows.find((row) => Number(row.tickAfter ?? row.tick ?? 0) >= tick)?.turn ?? null : null;
     return { id, name: questTable.get(id)?.name ?? id, turn };
   });
+  const offered = new Map();
+  for (const row of rows) {
+    for (const quest of row.availableQuests ?? []) {
+      if (quest?.id && !offered.has(quest.id)) offered.set(quest.id, quest);
+    }
+  }
 
   const combatSpans = (spans ?? []).filter((span) => span?.name === "world.combat");
   const playerCombat = combatSpans.filter((span) => String(span?.["actor.id"]) === "1");
@@ -179,6 +185,8 @@ export function summarizeRun({
   };
   const planChanges = new Set(rows.map((row) => String(row.plan ?? "").trim()).filter((plan) => plan && !/^none$/i.test(plan))).size;
   const latencies = rows.map((row) => row.latencyMs).filter(Number.isFinite);
+  const packs = sent.map((row) => Number(row.pack) || 0);
+  const hpAfter = sent.map((row) => ({ hp: Number(row.hpAfter), maxHp: Number(row.maxHp) })).filter((row) => Number.isFinite(row.hp) && Number.isFinite(row.maxHp) && row.maxHp > 0);
 
   const summary = {
     version: SUMMARY_VERSION,
@@ -238,7 +246,15 @@ export function summarizeRun({
         names: completed.map((id) => questTable.get(id)?.name ?? id),
         xp: questXp,
         timeline: questTimeline,
+        offered: [...offered.keys()],
+        offeredNames: [...offered.values()].map((quest) => quest.name ?? quest.id),
       },
+      pack: {
+        max: packs.length ? Math.max(...packs) : 0,
+        average: packs.length ? Math.round((packs.reduce((sum, value) => sum + value, 0) / packs.length) * 10) / 10 : 0,
+        fullTurns: packs.filter((value) => value >= 20).length,
+      },
+      lowHpTurns: hpAfter.filter((row) => row.hp <= row.maxHp * 0.4).length,
       deaths: deathRows.length || Number(final?.deaths ?? 0),
       deathXp,
       deathTimeline,
