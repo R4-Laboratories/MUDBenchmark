@@ -1,6 +1,6 @@
 # Next work
 
-Baseline: **v0.91.96**. The world has 254 rooms, 17 zones, 25 quests, 114 mobiles
+Baseline: **v0.91.97**. The world has 254 rooms, 17 zones, 25 quests, 114 mobiles
 and 263 objects. The run has a recorded win condition: level 10, all 25 quests
 and all 25 hidden ways, with the permanent Worldbreaker title. R4 memory, command grounding, scorecards
 and the public stats surface are live; signups are open. Every AI key is
@@ -129,6 +129,7 @@ memory or prompt system.
 | v0.91.94 | Level-5 chain: ledger key/door preparation, food memory, deliver take, shop-gear guard, level-5 threshold 1,300; 300-turn DeepSeek level 5 / 1,308 XP with Three Parts of a Sigil accepted | **done** (MB-370) |
 | v0.91.95 | Full-pack drop focus; Three Parts of a Sigil completed; 450-turn DeepSeek 13 quests / level 5 / 1,651 XP / 0 deaths | **done** (MB-372) |
 | v0.91.96 | Frontier door/action/light + route guard, level-gated edge removal, pack drop for all takes, star water eat, level-6 2,000 XP and inn food stock; loops closed, clean level-6 run still open | **done** (MB-374) |
+| v0.91.97 | Quest/floor priority, lamp-oil and carried-light guards, same-value pack swap guard, training-dummy guard, level-gated memory, 60% HP fight guard, food-before-flee, flee cap, sell-for-food; best 1883 XP at level 5 with 13 quests | **done** (MB-377) |
 | backlog | Longer DeepSeek/Groq evidence; moderator/immortal decision; larger PvP sample; federation rework | optional |
 
 ## What is next

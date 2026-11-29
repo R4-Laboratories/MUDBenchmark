@@ -539,6 +539,21 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.97 (quest and pack priority) fixes the pack loops the 600-turn
+  level-6 runs exposed. An active collect or deliver item on the floor now
+  outranks room gear, so the light focus cannot retake the item the pack just
+  dropped; `lamp oil` no longer matches the light pattern; a carried light
+  suppresses another light take; and a full pack swaps only for an item worth
+  more than the one it drops. Room objects expose their value. A target more
+  than 20 rounds of the agent's damage away is not winnable, hunts do not route
+  to it, the attack is rejected before it starts, and fleeing the training
+  dummy costs no experience. Gate covers the quest take, lamp oil, carried
+  light, same-value swap, better-weapon swap, dummy combat, dummy hunt, dummy
+  attack and dummy flee. Evidence: v0.91.96's 600-turn run completed 12 quests at level 5 / 1316 XP / 39 rooms / 0 deaths but spent 345 turns at The Drowned Library cycling a cold candle;
+  the run on the quest-priority fix completed 13 quests at level 5 / 1466 XP / 40 rooms / 0 deaths but spent 327 turns at The Wardstone Heart cycling a flask of lamp oil; the light and value run completed 13 quests at level 5 / 1883 XP / 92 rooms / 0 deaths, then ended on the 999-HP training dummy in The Training Yard; the level-gated run completed 13 quests at level 5 / 1814 XP / 82 rooms / 0 deaths, then spent 92 turns alternating between the west and down level-gated exits at The Graveyard; the death run completed 12 quests at level 3 / 382 XP / 107 rooms / 1 deaths, after a red gate guard killed it at low HP; the HP-guard run completed 12 quests at level 4 / 420 XP / 110 rooms / 0 deaths, after the 60% HP guard and the 10% flee tax; the food-first run completed 13 quests at level 5 / 922 XP / 104 rooms / 0 deaths, before the flee cap; the flee-cap run completed 13 quests at level 5 / 1615 XP / 84 rooms / 0 deaths, ending at 4/40 HP without food money;
+  the sell run completed 12 quests at level 4 / 1138 XP / 108 rooms / 0 deaths. The best run remains 1883 XP at level 5 with
+  13 quests. World is 254 rooms / 17 zones / 25 quests / 114
+  mobiles / 270 objects (MB-377);
 - v0.91.96 (frontier doors, pack and the level-6 bridge) closes the remaining
   frontier and pack loops. Explore uses a room action when the frontier is
   behind an unavailable secret exit, takes special lights, refuses a move that
