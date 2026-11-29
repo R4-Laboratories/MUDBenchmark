@@ -645,7 +645,12 @@ forced only after the same one-detour rule as a quest.
 
 `FOCUS` is advice, not a cage. The planner still routes quests, hunts and
 preparation, but the model may take one informed detour per focus step when its
-own notes show a better legal move; it is told to say why in `PLAN`. Safety and
+own notes show a better legal move; it is told to say why in `PLAN`. A
+loop-break command now outranks the focus step for that turn: the guard used to
+pick a fresh exit and then have it overwritten by the same route candidate, and
+complying at one end of a two-room cycle reset the detour counter. Bonsai spent
+196 turns on that cycle before the fix; the same seed completed five quests
+after it. Safety and
 housekeeping stay hard: recovery, pack making, equipping, taking a specific
 room item, a room action and a sale are sent immediately, as are illegal or
 blocked commands. Strict mode restores the immediate lock for comparison. The

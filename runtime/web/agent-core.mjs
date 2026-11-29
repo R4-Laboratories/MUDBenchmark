@@ -85,9 +85,10 @@ export function beginTurn(core, { state = null, observation = "", room = null, t
 /** Parse a reply, run loop/coach/focus control, and return the command to send. */
 export function decideTurn(core, { reply = "", state = null, promptState = null, focus = null, room = null, turn = 1, preferExplore = false } = {}) {
   const parsed = parseBrain(reply);
+  let loopBroken = false;
   if (shouldBreakLoop(core.memory, { room: promptState?.room?.key ?? room ?? promptState?.room?.name, command: parsed.command, recent: core.recent }) || core.mind.stuck?.looping) {
     const forced = breakLoop(core.recent, state?.room?.exits ?? [], core.memory);
-    if (forced && forced !== parsed.command) { parsed.command = forced; parsed.thought = `Loop broken: ${forced}.`; }
+    if (forced && forced !== parsed.command) { parsed.command = forced; parsed.thought = `Loop broken: ${forced}.`; loopBroken = true; }
   }
   const coach = coachCommand(parsed.command, promptState, core.mind);
   const invalidAttempt = coach.blocked || !coach.validation.ok;
@@ -116,7 +117,9 @@ export function decideTurn(core, { reply = "", state = null, promptState = null,
   const fkey = `${focus?.kind}:${focus?.label}:${focus?.target ?? ""}`;
   if (core.focusKey !== fkey) { core.focusKey = fkey; core.focusDetours = 0; }
   const distance = focus?.kind === "explore" && focus?.target ? pathTo(core.memory, promptState?.room?.key ?? promptState?.room?.name, focus.target).length : null;
-  const lock = focusGuard({ focus, command, detours: core.focusDetours, state: promptState, strict: core.strict, memory: core.memory, distance });
+  const lock = loopBroken
+    ? { command, detours: 0, forced: false }
+    : focusGuard({ focus, command, detours: core.focusDetours, state: promptState, strict: core.strict, memory: core.memory, distance });
   core.focusDetours = lock.detours;
   if (lock.forced) command = lock.command;
   const candidate = focus?.route?.[0] ?? (focus?.candidates ?? [])[0] ?? null;
