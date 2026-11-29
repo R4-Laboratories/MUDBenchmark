@@ -19,6 +19,7 @@ env:
   BASE_IMAGE: ghcr.io/r4-laboratories/mudbench-sdk@sha256:ac9e9f9a1a775900b0b81142cf245cf268ea4ae2d930c6d003718faee62a2d8a
   CACHE_RELEASE: sdk-hologram-cache-2bda6a9a
   CACHE_SHA256: 8199eef6237f1a6a7dfd4a57d30770380f0f59244058dc04db1c3e19157cfe38
+  FULL_SCRIPT_SHA256: 8aedd5fdc2946930ebf194db42a09ba1cdf6bdd96028cf570558440a6f6cee0c
 
 jobs:
   build:
@@ -42,6 +43,10 @@ jobs:
           mkdir -p /tmp/derived
           gh release download "$CACHE_RELEASE" -R R4-Laboratories/prismpm -p hologram-git-cache.tar.gz -D /tmp/derived
           echo "$CACHE_SHA256  /tmp/derived/hologram-git-cache.tar.gz" | sha256sum --check --strict
+      - name: Fetch the full oracle fetch script
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/R4-Laboratories/prismpm/3666dc0f9da56fcf066d96ec01cd9e14ec9a2974/scripts/fetch-oracle-cargo.sh" -o /tmp/derived/fetch-oracle-cargo.sh
+          echo "$FULL_SCRIPT_SHA256  /tmp/derived/fetch-oracle-cargo.sh" | sha256sum --check --strict
       - name: Write the derived Dockerfile
         run: |
           cat > /tmp/derived/Dockerfile <<'EOF'
@@ -49,12 +54,14 @@ jobs:
           FROM ${BASE_IMAGE}
           USER root
           COPY hologram-git-cache.tar.gz /tmp/hologram-git-cache.tar.gz
+          COPY fetch-oracle-cargo.sh /opt/prismpm/share/conformance-root/scripts/fetch-oracle-cargo.sh
           RUN mkdir -p /home/vscode/.cargo/git/db \
               && tar -xzf /tmp/hologram-git-cache.tar.gz -C /home/vscode/.cargo/git/db \
               && git config --global url."file:///home/vscode/.cargo/git/db/hologram-ab6b9bff1a591920".insteadOf "https://github.com/Hologram-Technologies/hologram" \
               && cd /opt/prismpm/share/conformance-root \
               && CARGO_NET_GIT_FETCH_WITH_CLI=true bash scripts/fetch-oracle-cargo.sh \
-              && chmod -R a+rX /home/vscode/.cargo \
+              && chown -R 1000:1000 /home/vscode/.cargo \
+              && chmod -R a+rwX /home/vscode/.cargo \
               && rm /tmp/hologram-git-cache.tar.gz
           USER vscode
           LABEL org.opencontainers.image.source="https://github.com/R4-Laboratories/MUDBenchmark" \
