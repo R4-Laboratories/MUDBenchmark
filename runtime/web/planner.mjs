@@ -95,6 +95,32 @@ const safeHunt = (hunt, self) => {
   return taken < Math.max(1, hp) * 0.4;
 };
 
+// The Mages' Guild is the level-3 guild with a quest the early agent can
+// actually finish; the other halls need level 6-7 quests. Joining is a normal
+// game step, not a scripted route: the agent still walks there and sends the
+// command itself, and only when no active quest or offer is reachable.
+const GUILD_HALLS = [
+  { id: "mages", name: "The Mages' Guild", quest: "The Guild's Ledger", level: 3, command: "guild join mages" },
+];
+
+const guildFocus = ({ self, memory, from, room }) => {
+  if (self?.guild) return null;
+  for (const hall of GUILD_HALLS) {
+    if ((self?.level ?? 1) < hall.level) continue;
+    const key = Object.keys(memory?.rooms ?? {}).find((entry) => String(memory.rooms[entry]?.name ?? entry) === hall.name) ?? hall.name;
+    const here = from === hall.name || room?.name === hall.name || key === from;
+    const route = here ? [] : routeFor(memory, from, key);
+    if (!here && !route.length) continue;
+    return withRoute({
+      kind: "guild",
+      label: `join ${hall.name}`,
+      reason: `guild membership unlocks ${hall.quest} (level ${hall.level}+)`,
+      candidates: unique([here ? hall.command : route[0], "quests", "look"]),
+    }, memory, from, here ? from : key);
+  }
+  return null;
+};
+
 /** Objects an active collect or deliver objective still needs; do not eat them. */
 const questObjects = (self) => new Set((self?.active_quests ?? []).flatMap((quest) => (quest.objective_details ?? [])
   .filter((objective) => !objective.done && (objective.kind === "collect" || objective.kind === "deliver"))
@@ -609,6 +635,8 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
   }
 
   const needsXp = Number.isFinite(self.next_xp) && (self.xp ?? 0) < self.next_xp;
+  const guild = guildFocus({ self, memory, from, room });
+  if (guild) return guild;
   const hunts = (memory?.hunts ?? []).filter((hunt) => hunt?.room && safeHunt(hunt, self));
   const huntHere = hunts.find((hunt) => hunt.room === from);
   if (needsXp && huntHere) {
@@ -681,7 +709,7 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
 
 /** A bounded objective lock: two unrelated commands in a row yield to the focus. */
 export function focusGuard({ focus = null, command = "", detours = 0, state = null, strict = false, memory = null, distance = null } = {}) {
-  if (!focus || !["quest", "quest offer", "group action", "party", "explore", "hunt", "combat", "recover", "prep", "equip", "take", "pack", "action", "shop"].includes(focus.kind)) {
+  if (!focus || !["quest", "quest offer", "group action", "party", "explore", "hunt", "combat", "recover", "prep", "equip", "take", "pack", "action", "shop", "guild"].includes(focus.kind)) {
     return { command, detours: 0, forced: false };
   }
   const candidate = focus.route?.[0] ?? (focus.candidates ?? [])[0];
@@ -719,7 +747,7 @@ export function focusGuard({ focus = null, command = "", detours = 0, state = nu
   // act on its own notes and plan. The strict mode removes the detour.
   const safety = ["recover", "pack"].includes(focus.kind);
   const housekeeping = ["equip", "take", "action", "shop"].includes(focus.kind);
-  const advised = ["quest", "quest offer", "hunt", "prep"].includes(focus.kind);
+  const advised = ["quest", "quest offer", "hunt", "prep", "guild"].includes(focus.kind);
   if (strict || ((safety || housekeeping) && concrete)) return { command: candidate, detours: 0, forced: true };
   const next = (Number(detours) || 0) + 1;
   if (advised && concrete) {

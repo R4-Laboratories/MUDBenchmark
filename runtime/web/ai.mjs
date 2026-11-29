@@ -344,6 +344,12 @@ export function buildActionMenu(state = null) {
     menu.add("flee");
   }
   if (self.guild === "night-market" && ["cutpurse", "shadow", "master"].includes(self.guild_rank)) menu.add("hide");
+  if (!self.guild && !inCombat) {
+    const roomName = String(room?.name ?? "");
+    if (/Mages' Guild/i.test(roomName)) menu.add("guild join mages");
+    if (/Wardens' Lodge/i.test(roomName)) menu.add("guild join wardens");
+    if (/Smuggler's Cache/i.test(roomName)) menu.add("guild join night-market");
+  }
   for (const technique of self.techniques ?? []) menu.add(`technique ${technique.id}`);
   for (const name of self.inventory_names ?? []) {
     if (/bread|stew|herb|ration|meat|apple|cheese|soup|loaf|berry|fish/i.test(name)) menu.add(`eat ${name}`);

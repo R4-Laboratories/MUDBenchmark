@@ -629,6 +629,13 @@ turn. The protocol names the human play loop (read, update memory, check plan
 and pack, act, record the result) and is included in both the fast and full
 prompts.
 
+When no active quest or offer is reachable, the agent is at least level 3 and
+not yet in a guild, the planner routes to the known Mages' Guild and offers
+`guild join mages`; membership unlocks The Guild's Ledger, the level-3 guild
+quest. The action menu also lists the join command at each guild hall. This is
+one advised step, not a script: the agent walks there itself, and the step is
+forced only after the same one-detour rule as a quest.
+
 `FOCUS` is advice, not a cage. The planner still routes quests, hunts and
 preparation, but the model may take one informed detour per focus step when its
 own notes show a better legal move; it is told to say why in `PLAN`. Safety and
