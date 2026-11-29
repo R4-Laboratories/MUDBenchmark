@@ -2319,6 +2319,12 @@
       "level": "build",
       "statement": "v0.91.100 accepts the colon memory tags a real model writes. [person: the innkeeper] and a nested [place] [person: a market woman] now parse to the right category and body, alongside the pipe form; the prompt still asks for one discrete tag. The second qwen2.5:3b 120-turn run on v0.91.99 completed First Steps, A Word in the Hall and Bread for the Shop (3 quests, 14 rooms, 400 XP, 0 deaths, 0 flees), wrote 105 notes and 119 lessons (16 notes and 20 lessons kept; 9 notes and 18 lessons reused), and joined the Mages' Guild; it still wrote colon tags, which this release parses. Gate covers pipe, colon and nested tags. World is 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects.",
       "gate": "tools/gate.mjs"
+    },
+    {
+      "id": "MB-383",
+      "level": "some-true",
+      "statement": "Production v0.91.100 parses the colon and nested memory tags a real model writes. /world reports 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects; /federation/status is 403; /, /planner.mjs, /mind.mjs, /ai.mjs, /agent-profile.mjs and /agent-core.mjs are 200. The Mind accepts [person: the innkeeper], a nested [place] [person: a market woman], the pipe form and a discrete [place] tag; the prompt still asks for one tag. The second qwen2.5:3b 120-turn run on v0.91.99 completed First Steps, A Word in the Hall and Bread for the Shop (3 quests, 14 rooms, 400 XP, 0 deaths, 0 flees), wrote 105 notes and 119 lessons (16 notes and 20 lessons kept; 9 notes and 18 lessons reused), and joined the Mages' Guild; it still wrote colon tags, which this release parses. The first run on v0.91.98 scored 328 with 2 quests / 13 rooms / 390 XP; the second scored 459 with 3 quests / 14 rooms / 400 XP, though the prompt also changed. Gate covers pipe, colon and nested tags. Main Gate 46308332641 green, publish 46309075518, release v0.91.100, deployed and verified on wick. The 4090 is idle at 4 MiB / 0%. The clean 600-turn level-6 model run remains pending a provider key.",
+      "authority": "GitHub PR #116 merge 7a4a82c 2026-11-29; main Gate 46308332641; publish 46309075518; release v0.91.100; wick deploy, /world, /health, /, /planner.mjs, /mind.mjs, /ai.mjs, /agent-profile.mjs, /agent-core.mjs, /federation/status 403; nvidia-smi 4 MiB 0%; local /tmp/qwen-telemetry-120.json and /tmp/qwen-telemetry-120b.json; tools/agent-score.mjs; tools/gate.mjs"
     }
   ]
 }
