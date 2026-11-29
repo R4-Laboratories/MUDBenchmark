@@ -377,6 +377,21 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
         candidates: unique([foodAhead.path[0], "look", "inventory"]),
       }, memory, from, foodAhead.food.room);
     }
+    const shopHere = (room.npcs ?? []).some((npc) => /shopkeeper|merchant|trader|smuggler/i.test(npc?.name ?? ""));
+    if (!questZone && shopHere && (self.coins ?? 0) < 3) {
+      const loot = (self.inventory_items ?? [])
+        .filter((item) => item?.name && (item.value ?? 0) > 0 && item.name !== self.wielding
+          && !(self.worn ?? []).includes(item.name) && !isQuestObject(item.name, protectedObjects) && !FOOD.test(item.name))
+        .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0];
+      if (loot) {
+        return withRoute({
+          kind: "shop",
+          label: `sell ${loot.name}`,
+          reason: `HP ${hp}/${maxHp}; no food or coins; sell loot for food`,
+          candidates: unique([`sell ${loot.name}`, "list", "inventory"]),
+        }, memory, from, from);
+      }
+    }
     if (!questZone) {
       const inn = "The Gilded Rat";
       const innPath = routeFor(memory, from, inn);
@@ -663,7 +678,7 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
 
 /** A bounded objective lock: two unrelated commands in a row yield to the focus. */
 export function focusGuard({ focus = null, command = "", detours = 0, state = null, strict = false, memory = null, distance = null } = {}) {
-  if (!focus || !["quest", "quest offer", "group action", "party", "explore", "hunt", "combat", "recover", "prep", "equip", "take", "pack", "action"].includes(focus.kind)) {
+  if (!focus || !["quest", "quest offer", "group action", "party", "explore", "hunt", "combat", "recover", "prep", "equip", "take", "pack", "action", "shop"].includes(focus.kind)) {
     return { command, detours: 0, forced: false };
   }
   const candidate = focus.route?.[0] ?? (focus.candidates ?? [])[0];
@@ -696,7 +711,7 @@ export function focusGuard({ focus = null, command = "", detours = 0, state = nu
     }
   }
   const concrete = !["look", "inventory", "quests", "score", "map"].includes(candidate);
-  if (strict || (["quest", "quest offer", "hunt", "recover", "prep", "equip", "take", "pack", "action"].includes(focus.kind) && concrete)) return { command: candidate, detours: 0, forced: true };
+  if (strict || (["quest", "quest offer", "hunt", "recover", "prep", "equip", "take", "pack", "action", "shop"].includes(focus.kind) && concrete)) return { command: candidate, detours: 0, forced: true };
   const next = (Number(detours) || 0) + 1;
   if (next < 2) return { command, detours: next, forced: false };
   return { command: candidate, detours: 0, forced: true };
