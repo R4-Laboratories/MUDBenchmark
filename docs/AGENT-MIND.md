@@ -676,8 +676,13 @@ re-scored from its transcript without a hidden model.
 
 A four-turn stub run validated the pipeline end to end: 4/4 commands sent, 1
 note stored after repeated writes were merged, 2 lessons stored, 1 zone, 0
-blocked, and a summary whose XP sources reconciled. The real 600-turn model
-comparison is the next evidence step; the server still holds no provider key.
+blocked, and a summary whose XP sources reconciled. A 300-turn planner-only
+stub (not a model) then exercised the full log: 11 quests, 38 rooms, 6 flees
+for 236 lost XP, 3 kills, and a 51-visit oscillation between The Drowned Cave
+and The Cave Mouth. The log made both the loop and the flee cost visible; the
+planner alone could not break the loop, which is exactly the work the model and
+its notes are for. The real 600-turn model comparison is the next evidence
+step; the server still holds no provider key.
 
 The first inspection with the new turn log re-read the best 1,883 XP run and
 found its last twelve turns on the 999-HP training dummy. The agent had enough
