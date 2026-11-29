@@ -622,6 +622,12 @@ on three words. The limits are 16 notes and 20 lessons, and `MIND:` groups them
 under `PLACE:`, `ROUTE:`, `DANGER:` and so on. This makes the memory legible to
 both the model and the scorecard.
 
+Models copy what they see: the first qwen run wrote `[place|The Gilded Rat]`
+and `[other] [resource|a folded note]` because the prompt showed the category
+list with pipes. The prompt now lists `[place]`, `[route]` and the rest as
+separate tags, and `parseItem` accepts both the pipe form and a nested tag, so
+older notes and a model's literal echo still land in the right category.
+
 The system prompt now carries a **memory protocol**: read `NOTES` and `LESSONS`
 before choosing, write one durable note when something is learned, write one
 lesson after a failure, keep a one-to-three step `PLAN`, and reuse both next
@@ -644,6 +650,14 @@ room item, a room action and a sale are sent immediately, as are illegal or
 blocked commands. Strict mode restores the immediate lock for comparison. The
 scorecard records `focusForced`, `ownPlan` and `detour` per turn and reports the
 `forced` / `ownPlan` percentages, so agency is measured rather than assumed.
+
+When a quest collect objective needs a for-sale item, the planner checks the
+price against carried coins. If the agent is short, it first offers the
+lowest-value non-quest item it can sell, then the buy; an unaffordable buy is
+not forced, so the model may leave, earn coins or sell instead of repeating a
+refused purchase. The shop refusal now names what the player has ("you have 10
+coins") rather than the price, which the qwen run read as "price 10" and
+retried.
 
 ## Run telemetry
 

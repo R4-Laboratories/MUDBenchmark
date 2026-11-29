@@ -62,14 +62,33 @@ const meaningful = (text) => String(text ?? "").toLowerCase().split(/[^a-z0-9']+
 const itemKey = (text, count = 2) => meaningful(text).slice(0, count).join(" ");
 
 function parseItem(text, categories, hints, fallback) {
-  const raw = String(text ?? "").trim();
-  const tagged = raw.match(/^\s*\[([a-z-]+)\]\s*(.+)$/i);
-  const body = clean(tagged ? tagged[2] : raw, 220);
-  if (!body || /^none[.!]?$/i.test(body)) return { category: fallback, body: "" };
-  let category = tagged ? String(tagged[1]).toLowerCase() : "";
-  if (!categories.includes(category)) {
-    category = hints.find(([, pattern]) => pattern.test(body))?.[0] ?? fallback;
+  let raw = String(text ?? "").trim();
+  let category = "";
+  let body = "";
+  // Models sometimes copy the prompt's list as a pipe tag: [place|The Atrium],
+  // or wrap that inside a fallback tag: [other] [place|The Atrium]. Peel both
+  // rather than storing the syntax as the note.
+  for (let depth = 0; depth < 3 && raw.startsWith("["); depth += 1) {
+    const tag = raw.match(/^\[([^\]]+)\]\s*(.*)$/);
+    if (!tag) break;
+    const inside = tag[1].trim();
+    const pipe = inside.match(/^([a-z-]+)\|([^|]+)$/i);
+    if (pipe && categories.includes(pipe[1].toLowerCase())) {
+      category = pipe[1].toLowerCase();
+      body = clean(`${pipe[2]} ${tag[2]}`, 220);
+      raw = "";
+      break;
+    }
+    if (categories.includes(inside.toLowerCase())) {
+      category = inside.toLowerCase();
+      raw = tag[2];
+      continue;
+    }
+    break;
   }
+  if (!body) body = clean(raw, 220);
+  if (!body || /^none[.!]?$/i.test(body)) return { category: fallback, body: "" };
+  if (!category) category = hints.find(([, pattern]) => pattern.test(body))?.[0] ?? fallback;
   return { category, body };
 }
 

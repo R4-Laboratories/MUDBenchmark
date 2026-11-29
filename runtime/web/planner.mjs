@@ -581,11 +581,22 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
       const carried = (self.inventory_names ?? []).some((name) => name.toLowerCase().includes(String(objectName ?? "").replace(/^the /, "")));
       const forSale = (room.objects ?? []).find((object) => object?.forSale
         && String(object.name ?? "").toLowerCase().includes(String(objectName ?? "").toLowerCase().replace(/^the /, "")));
+      const short = forSale && Number(self.coins ?? 0) < Number(forSale.price ?? 0);
+      const protectedNames = questObjects(self);
+      const sell = short
+        ? (self.inventory_items ?? [])
+          .filter((item) => (item.value ?? 0) >= 2
+            && !isQuestObject(item.name, protectedNames)
+            && String(item.name ?? "").toLowerCase() !== String(self.wielding ?? "").toLowerCase()
+            && !(self.worn ?? []).includes(item.name))
+          .sort((a, b) => (a.value ?? 0) - (b.value ?? 0))[0] ?? null
+        : null;
       target = carried ? from : (objective.objectRoomKey ?? objective.objectRoomName ?? from);
       if (carried) candidates.push("inventory");
       else if (target === from) {
         const drop = packDrop(self);
         if (drop) return withRoute({ kind: "pack", label: `drop ${drop.name}`, reason: "pack full; make room for the quest item", candidates: unique([`drop ${drop.name}`, "inventory"]) }, memory, from, from);
+        if (sell) candidates.push(`sell ${sell.name}`);
         candidates.push(forSale ? `buy ${objectName}` : `take ${objectName}`);
       } else candidates.push(routeFor(memory, from, target)[0] ?? "look");
       candidates.push("look");
@@ -732,6 +743,13 @@ export function focusGuard({ focus = null, command = "", detours = 0, state = nu
     }
   }
   if (String(command).trim() === candidate) return { command, detours: 0, forced: false };
+  if (focus.kind === "quest" && /^buy\b/i.test(candidate)) {
+    const wanted = String(candidate).replace(/^buy\s+/i, "").toLowerCase();
+    const item = (state?.room?.objects ?? []).find((object) => object?.forSale && wanted.includes(String(object.name ?? "").toLowerCase().replace(/^an? |^the /, "")));
+    if (item && Number.isFinite(item.price) && Number(state?.self?.coins ?? 0) < item.price) {
+      return { command, detours: 0, forced: false };
+    }
+  }
   if (focus.kind === "combat") {
     if (focus.losing && /^(technique|tech|attack|kill|hit|strike)\b/i.test(String(command).trim())) {
       return { command: (focus.candidates ?? [])[0] ?? "flee", detours: 0, forced: true };

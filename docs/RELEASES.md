@@ -539,6 +539,23 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.99 (memory tags and the guild shop) fixes what the first real qwen2.5:3b
+  run exposed. Models copied the prompt's category list as a pipe tag, so notes
+  arrived as `[place|The Gilded Rat]` or `[other] [resource|a folded note]`; the
+  parser now accepts both forms and the prompt lists the tags separately
+  (`[place]`, `[route]`, ...), so the category is no longer stored as syntax.
+  The shop refusal said "price 10" when the player had 10 coins and the scroll
+  cost 12; it now says "you have 10". When a quest needs a for-sale item the
+  agent cannot afford, the planner offers to sell the lowest-value non-quest
+  carried item before the buy, and an unaffordable buy is no longer forced, so
+  the model can leave, earn coins or sell instead of looping at the counter.
+  The qwen run completed First Steps and A Word in the Hall, joined the Mages'
+  Guild, was offered The Guild's Ledger, wrote 113 notes and 118 lessons (16
+  notes and 20 lessons kept; 10 notes and all 20 lessons reused), and then spent
+  its last twelve turns on the 12-coin scroll with 10 coins. Gate covers pipe
+  and nested note tags, the sale-before-buy order, the affordable buy, the
+  unaffordable-buy guard and the shop refusal wording. World unchanged at 254
+  rooms / 17 zones / 25 quests / 114 mobiles / 270 objects (MB-380);
 - v0.91.98 (typed memory, agency and run telemetry) makes the Mind's notes and
   lessons typed. `NOTE:` and `LESSON:` entries carry a category tag, missing
   tags are inferred, and revised facts replace the stale entry instead of
