@@ -81,9 +81,17 @@ Both are generated, not hand-written. Build inside the pinned SDK image:
 
 ```sh
 docker run --rm -v "$PWD:/w" -w /w/world \
-  ghcr.io/r4-laboratories/prismpm-sdk:0.4.0 \
+  ghcr.io/r4-laboratories/mudbench-sdk:0.4.0 \
   prismpm --project . verify
 ```
+
+`mudbench-sdk` is the v0.4.0 build tree (prismpm 0.4.0, LexLean 0.4.0,
+Lean 4.32.1) built by `.github/workflows/sdk-image.yml` from
+`R4-Laboratories/prismpm@d6a2f1aa`, with the two Hologram-backed oracle
+drivers (`hologram-oracle` and `holo-codec-oracle`) skipped. Those drivers need
+`Hologram-Technologies/hologram`, whose git endpoint GitHub-hosted runners
+cannot read; the model, Lean and LexLean toolchains are unchanged. The package
+is linked to this repository, so the Gate pulls it with its own token.
 
 The candidate image previously pinned from `karst-zero` (`…-candidate@sha256:60226bc…`)
 reports `lexlean 0.3.0` / language `1.0` and will not accept this project's

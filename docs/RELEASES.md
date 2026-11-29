@@ -551,8 +551,12 @@ Rehearsed 2026-11-16:
   pack-full sigil and tide-stone loops, the star-water drink loop, the
   level-gated Reliquary loop and the Cliff Path/Signal Room route loop, but no
   clean 600-turn run has reached level 6 yet; the next limit is the XP and
-  flee economy. World is 254 rooms / 17 zones / 25 quests / 114 mobiles / 270
-  objects (MB-374);
+  flee economy. Gate reproducibility uses
+  `ghcr.io/r4-laboratories/mudbench-sdk` (prismpm 0.4.0 / LexLean 0.4.0 /
+  Lean 4.32.1), built by `.github/workflows/sdk-image.yml` from the R4 v0.4.0
+  tree with the two Hologram-backed oracle drivers skipped; the model and
+  toolchains are unchanged. World is 254 rooms / 17 zones / 25 quests / 114
+  mobiles / 270 objects (MB-374);
 - v0.91.95 (sigils and the full pack) adds a pack focus: when a take or collect
   would exceed the 20-item pack, the agent drops the lowest-value carried item
   that no active quest needs, then takes the quest item. Gate covers the

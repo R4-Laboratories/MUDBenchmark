@@ -3,9 +3,10 @@ name: Publish the MUDBench SDK image
 # The released prismpm-sdk image needs one restricted git dependency
 # (Hologram-Technologies/hologram) that GitHub-hosted runners cannot read.
 # The Gate only needs prismpm, Lean and LexLean, so this workflow builds the
-# build-only SDK target with the release-oracle cargo fetch removed. The
-# package is created by this repository, so the Gate's own GITHUB_TOKEN can
-# pull it without a personal token or a package-visibility change.
+# v0.4.0 runtime target with the two Hologram-backed oracle drivers
+# (hologram-oracle and holo-codec-oracle) skipped. The package is created by
+# this repository, so the Gate's own GITHUB_TOKEN can pull it without a
+# personal token or a package-visibility change.
 
 on:
   push:
