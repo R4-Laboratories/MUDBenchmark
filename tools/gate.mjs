@@ -3818,6 +3818,10 @@ let shop = { ok: true, why: [] };
   const check = (condition, why) => { if (!condition) { shop.ok = false; shop.why.push(why); } };
   const shopHere = world.shops.find((s) => s.room === 3);
   if (!shopHere) { shop.ok = false; shop.why.push("the world has no shop"); }
+  const spellShop = world.shops.find((s) => s.room === 37);
+  check(spellShop?.keeper === "spellwright", "the Spellwright's Shop is missing or has no keeper");
+  const spellScroll = world.objects.find((o) => o.id === "spell-scroll");
+  check(spellScroll?.room === 37 && spellScroll.forSale === true && spellScroll.price === 12, "the Guild's Ledger spell scroll is not stocked for sale");
 
   run([{ kind: "join", actorId: "gate", name: "gate" }]);
   state.actors[0].room = 3;
