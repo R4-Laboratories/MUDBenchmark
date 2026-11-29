@@ -88,8 +88,10 @@ const safeHunt = (hunt, self) => {
   const rounds = huntRounds(hunt, self);
   if (rounds > 20) return false;
   const hp = self?.hp ?? self?.max_hp ?? 20;
+  const maxHp = self?.max_hp ?? hp;
+  if (hp < maxHp * 0.6) return false;
   const taken = rounds * Math.max(0, (hunt.damage ?? 0) - (self?.armor ?? 0));
-  return taken < Math.max(1, hp) * 0.6;
+  return taken < Math.max(1, hp) * 0.4;
 };
 
 /** Objects an active collect or deliver objective still needs; do not eat them. */
@@ -311,10 +313,13 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     const enemyDamage = known?.damage ?? 3;
     const rounds = Math.ceil((enemyHp ?? 1) / Math.max(1, self.damage ?? 1));
     const taken = rounds * Math.max(0, enemyDamage - (self.armor ?? 0));
+    const maxHp = self.max_hp ?? 20;
+    const damaged = (self.effects ?? []).some((effect) => ["burn", "bleed"].includes(effect.id));
     const canWin = selfHp !== null && enemyHp !== null
       && rounds <= 20
-      && selfHp >= Math.max(8, (self.max_hp ?? 20) * 0.35)
-      && taken < selfHp * 0.5;
+      && selfHp >= Math.max(10, maxHp * 0.6)
+      && taken < selfHp * 0.4
+      && !(damaged && selfHp < maxHp * 0.8);
     const focus = {
       kind: "combat",
       losing: !canWin,

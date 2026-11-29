@@ -479,6 +479,11 @@ export function validateCommand(command, state = null) {
     }
   }
   if (verb === "attack") {
+    const selfHp = state?.self?.hp;
+    const maxHp = state?.self?.max_hp ?? selfHp;
+    if (Number.isFinite(selfHp) && Number.isFinite(maxHp) && selfHp < maxHp * 0.6) {
+      return { ok: false, reason: `you are at ${selfHp}/${maxHp} hp; recover before the next fight` };
+    }
     const names = [...roomNpcNames(state), ...roomPlayerNames(state)];
     if (names.length && !names.some((name) => nameIsIn(name, targetWords.slice(0, 4)))) {
       return { ok: false, reason: "no such target here" };
