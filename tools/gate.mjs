@@ -1047,6 +1047,17 @@ let accounts = { ok: true, why: [] };
     accounts.ok = false;
     accounts.why.push("fleeing the training dummy cost experience");
   }
+  const guardRoom = 118;
+  const guard = dummyState.npcs.find((npc) => npc.id === "keep-gate-guard");
+  const guardActor = { ...dummyActor, id: "guard-test", key: "guard-test", name: "guard-test", room: guardRoom, visited: [guardRoom], xp: 1000 };
+  const guardState = initialState(world.rooms, world.npcs, world.objects, guardRoom, world.climate, channelTable.channels);
+  guardState.actors = [guardActor];
+  guardState.engagements = [{ attackerId: guardActor.id, targetId: guard.id }];
+  const guardFled = step({ state: guardState, rooms: world.rooms, intents: [{ kind: "flee", actorId: guardActor.id, dir: "west", to: world.rooms[guardRoom].exits.west }] });
+  if (guardFled.state.actors.find((actor) => actor.id === guardActor.id)?.xp !== 960) {
+    accounts.ok = false;
+    accounts.why.push("the flee penalty is not 5% capped at 40");
+  }
   run([{ kind: "join", actorId: "a", name: "agent" }]);
   run([{ kind: "register", actorId: "a", key: "alice", passwordHash: hash, salt }]);
   if (state.accounts.alice?.passwordHash !== hash) { accounts.ok = false; accounts.why.push("register did not write the password hash"); }
