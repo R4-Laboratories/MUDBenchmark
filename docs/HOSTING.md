@@ -99,7 +99,7 @@ Reachability:
 Pinned build image, from `prismpm.lock`:
 
 ```
-ghcr.io/r4-laboratories/mudbench-sdk@sha256:ac9e9f9a1a775900b0b81142cf245cf268ea4ae2d930c6d003718faee62a2d8a
+ghcr.io/r4-laboratories/mudbench-sdk@sha256:a191c64c0e6d43c310491daada9d4536e346a0a01b9bd7296cf7db25ebf9988a
 ```
 
 It is multi-arch (`linux/amd64`, `linux/arm64`) and carries `prismpm`,
@@ -109,12 +109,13 @@ the same image.
 
 The image is the v0.4.0 runtime tree (prismpm 0.4.0, LexLean 0.4.0, Lean 4.32.1)
 built from `R4-Laboratories/prismpm@d6a2f1aa` by
-`.github/workflows/sdk-image.yml`, with the two Hologram-backed oracle drivers
-(`hologram-oracle` and `holo-codec-oracle`) skipped. Those drivers need
-`Hologram-Technologies/hologram`, whose git endpoint GitHub-hosted runners
-cannot read; the model and toolchains are unchanged. It is not an accepted
-production-system release, so the digest is pinned and we expect to move when
-the upstream package is republished.
+`.github/workflows/sdk-image.yml` and finished by
+`.github/workflows/sdk-derived.yml` with the pinned Hologram git cache
+(`sdk-hologram-cache-2bda6a9a`, commit `2bda6a9a`). The two Hologram-backed
+oracle drivers are built from that cache; the upstream git endpoint is not
+readable by hosted runners. The model and toolchains are unchanged. It is not
+an accepted production-system release, so the digest is pinned and we expect to
+move when the upstream package is republished.
 
 ### 2.3 PrismPM models deployment, not just the build
 

@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SDK: ghcr.io/r4-laboratories/mudbench-sdk@sha256:ac9e9f9a1a775900b0b81142cf245cf268ea4ae2d930c6d003718faee62a2d8a
+  SDK: ghcr.io/r4-laboratories/mudbench-sdk@sha256:a191c64c0e6d43c310491daada9d4536e346a0a01b9bd7296cf7db25ebf9988a
 
 jobs:
   ratchet:
