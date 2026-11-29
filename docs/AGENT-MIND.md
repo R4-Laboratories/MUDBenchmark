@@ -183,6 +183,45 @@ tide-stone loops, the star-water drink loop, the level-gated Reliquary loop and
 the Cliff Path/Signal Room route loop. No clean 600-turn run has reached level 6
 yet; the next limit is the XP and flee economy.
 
+## Quest items, lights and pack swaps
+
+The 600-turn level-6 runs exposed two pack loops. An active collect or deliver
+item on the floor now outranks room gear, so the light focus cannot retake the
+item the pack just dropped. `lamp oil` no longer matches the light pattern; a
+carried light suppresses another light take; and a full pack swaps only for an
+item worth more than the one it drops. Room objects expose their value.
+
+Evidence: v0.91.96's run completed 12 quests at level 5 /
+1316 XP / 39 rooms / 0 deaths but spent
+345 turns in The Drowned Library cycling a cold candle; the run on the
+quest-priority fix completed 13 quests at level 5 /
+1466 XP / 40 rooms / 0 deaths but spent
+327 turns at The Wardstone Heart cycling a flask of lamp oil; the final run
+completed 13 quests at level 5 / 1883 XP /
+92 rooms / 0 deaths, then ended on the 999-HP training
+dummy; the final run completed 13 quests at level 5 /
+1814 XP / 82 rooms / 0 deaths
+with its most-visited room The Graveyard (92 visits).
+
+The level-gated run then spent 92 turns alternating between the
+west and down level-gated exits at The Graveyard. The memory now remembers the
+gate and its target, skips it on later room snapshots, and restores it when
+the level is reached; the explore fallback also skips it. The death run
+completed 12 quests at level 3 / 382 XP /
+107 rooms with 1 death, after a red gate guard killed
+it at low HP. The HP-guard run completed 12 quests at level
+4 / 420 XP / 110 rooms / 0 deaths, after
+the 60% HP guard and the 10% flee tax. The food-first run completed
+13 quests at level 5 / 922 XP / 104 rooms
+/ 0 deaths. The flee cap reached 1615 XP / level 5
+in 84 rooms, and the sell run reached 1138 XP / level
+4 in 108 rooms. The best remains 1883 XP at level
+5 with 13 quests; the clean level-6 run is still open.
+
+The training dummy is the other guard: a target more than 20 rounds of the
+agent's damage away is not winnable, hunts do not route to it, the attack is
+rejected before it starts, and fleeing the dummy costs no experience.
+
 ## Full pack
 
 When a take or collect would exceed the 20-item pack, the agent drops the

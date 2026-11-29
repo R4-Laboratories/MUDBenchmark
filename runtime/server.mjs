@@ -1086,6 +1086,7 @@ function selfState(actor) {
         open: object.open === true,
         forSale: object.forSale === true,
         price: object.price ?? null,
+        value: Number.isInteger(object.value) ? object.value : 0,
         contents: object.open === true
           ? state.objects.filter((item) => item.inside === object.id && !item.eaten).map((item) => item.name)
           : [],

@@ -251,6 +251,29 @@ let webAI = { ok: true, why: [] };
   const shopGear = focusFor({ state: { self: { inventory_items: [], inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Smuggler's Cache", objects: [{ name: "a night cloak", takeable: true, forSale: true, armor: 2, slot: "cloak" }], exits: [], npcs: [] } }, memory: routeMemory });
   const lightGear = focusFor({ state: { self: { inventory_items: [], inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Last Lantern", objects: [{ name: "the last lantern", takeable: true }], exits: [], npcs: [] } }, memory: routeMemory });
   check(lightGear.kind === "take" && /last lantern/.test(lightGear.label), "the planner did not take a special light");
+  const questLightState = {
+    self: {
+      inventory: 19, worn: [], inventory_items: [{ name: "a bent spoon", value: 1, damage: 0, armor: 0, slot: null }], inventory_names: ["a bent spoon"],
+      wielding: null, enemies: [],
+      active_quests: [{ id: "sigils", name: "Three Parts of a Sigil", objective_details: [{ kind: "collect", text: "Find the second sigil", objectName: "the second sigil", objectRoomKey: "The Drowned Library", done: false }] }],
+      available_quests: [],
+    },
+    room: { name: "The Drowned Library", key: "The Drowned Library", objects: [{ name: "the second sigil", takeable: true }, { name: "a cold candle", takeable: true }], exits: [], npcs: [] },
+  };
+  const questLight = focusFor({ state: questLightState, memory: { rooms: { "The Drowned Library": {} }, map: { "The Drowned Library": {} } }, mind: emptyMind() });
+  check(questLight.kind === "quest" && questLight.candidates[0] === "take the second sigil", "floor gear preempted an active quest item");
+  const lampOil = focusFor({ state: { self: { inventory: 0, inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Wardstone Heart", objects: [{ name: "a flask of lamp oil", takeable: true, value: 3 }], exits: [{ dir: "south", room: "The Drowned Market" }], npcs: [] } }, memory: routeMemory, mind: emptyMind() });
+  const carriedLight = focusFor({ state: { self: { inventory: 0, inventory_names: ["a cold candle"], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "A", objects: [{ name: "a storm lantern", takeable: true, value: 3 }], exits: [], npcs: [] } }, memory: routeMemory, mind: emptyMind() });
+  const swapState = { self: { inventory: 20, inventory_items: [{ name: "a bent spoon", value: 1, damage: 0, armor: 0, slot: null }], inventory_names: ["a bent spoon"], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "A", objects: [{ name: "a rusty sword", takeable: true, damage: 1, value: 1 }], exits: [], npcs: [] } };
+  const sameValue = focusFor({ state: swapState, memory: routeMemory, mind: emptyMind() });
+  const betterState = { self: { ...swapState.self, room: undefined }, room: { name: "A", objects: [{ name: "a sailor's knife", takeable: true, damage: 4, value: 25 }], exits: [], npcs: [] } };
+  const betterPack = focusFor({ state: { self: swapState.self, room: betterState.room }, memory: routeMemory, mind: emptyMind() });
+  const betterFree = focusFor({ state: { self: { ...swapState.self, inventory: 19, worn: [] }, room: betterState.room }, memory: routeMemory, mind: emptyMind() });
+  check(lampOil.kind !== "take" || !/lamp oil/.test(lampOil.label), "lamp oil was treated as a light");
+  check(carriedLight.kind !== "take" || !/lantern/.test(carriedLight.label), "a carried light did not stop another light take");
+  check(sameValue.kind !== "take" || !/rusty sword/.test(sameValue.label), "a full pack swapped for a same-value item");
+  check(betterPack.kind === "pack" && /bent spoon/.test(betterPack.label), "a full pack did not make room for a better weapon");
+  check(betterFree.kind === "take" && /sailor's knife/.test(betterFree.label), "a better weapon was not taken after making room");
   const quietMemory = { rooms: { "The Quiet Door": {} }, map: { "The Quiet Door": { east: "The Ashen Threshold" }, "The Ashen Threshold": {} }, trail: ["The Quiet Door"] };
   const quietState = { self: { inventory_names: ["the last lantern"], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Quiet Door", objects: [], exits: [{ dir: "west", room: "The Last Lantern" }], actions: [{ verb: "touch", target: "door" }], npcs: [] } };
   const quietAction = focusFor({ state: quietState, memory: quietMemory, mind: emptyMind() });
@@ -314,6 +337,14 @@ let webAI = { ok: true, why: [] };
   const huntGuard = focusGuard({ focus: { kind: "hunt", label: "H", route: ["east"], candidates: ["east"] }, command: "look", detours: 0, state: { room: { exits: [{ dir: "east" }] } } });
   check(huntGuard.forced && huntGuard.command === "east", "a safe hunt did not take its route step immediately");
   const hurtState = { self: { level: 4, xp: 790, next_xp: 1500, hp: 12, max_hp: 35, damage: 4, armor: 2, coins: 0, inventory_names: ["a loaf of bread"], worn: [], wielding: "a short sword", enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Storeroom", objects: [], exits: [{ dir: "west", room: "The Gilded Rat" }], npcs: [] } };
+  const hurtHunt = focusFor({ state: { self: { level: 5, xp: 1800, next_xp: 2000, hp: 10, max_hp: 40, damage: 8, armor: 5, enemies: [], active_quests: [], available_quests: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: { rooms: { A: {}, B: {} }, map: { A: { east: "B" }, B: {} }, hunts: [{ room: "B", name: "a red gate guard", level: 4, maxHp: 22, damage: 3 }] }, mind: emptyMind() });
+  const hurtCombat = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, hp: 10, max_hp: 40, damage: 8, armor: 5, enemies: [{ name: "a red gate guard", hp: 22, maxHp: 22, damage: 3 }], techniques: [], spells: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: routeMemory });
+  const burningCombat = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, hp: 30, max_hp: 40, damage: 8, armor: 5, effects: [{ id: "burn", name: "burning", rounds: 2 }], enemies: [{ name: "a red gate guard", hp: 22, maxHp: 22, damage: 3 }], techniques: [], spells: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: routeMemory });
+  const hurtAttack = validateCommand("attack a red gate guard", { self: { hp: 10, max_hp: 40, damage: 8, enemies: [] }, room: { safe: false, npcs: [{ name: "a red gate guard", hp: 22, level: 4 }], objects: [], exits: [], actors: [] } });
+  check(hurtHunt.kind !== "hunt", "the planner hunted at low HP");
+  check(hurtCombat.losing === true && hurtCombat.candidates[0] === "flee", "a low-HP fight was treated as winnable");
+  check(burningCombat.losing === true && burningCombat.candidates[0] === "flee", "a burning low-HP fight was treated as winnable");
+  check(hurtAttack.ok === false, "a low-HP attack was allowed");
   const recoverFood = focusFor({ state: hurtState, memory: routeMemory, mind: emptyMind() });
   const starFood = focusFor({ state: { ...hurtState, self: { ...hurtState.self, inventory_names: ["a flask of star water"] } }, memory: routeMemory, mind: emptyMind() });
   const aleFood = focusFor({ state: { ...hurtState, self: { ...hurtState.self, inventory_names: ["a tankard of ale"] } }, memory: routeMemory, mind: emptyMind() });
@@ -354,6 +385,11 @@ let webAI = { ok: true, why: [] };
   check(zoneRecover.kind !== "recover", "recovery left an active quest zone");
   check(rememberedFood.kind === "recover" && rememberedFood.candidates[0] === "north" && /ship's biscuit/.test(rememberedFood.label), "recovery did not route to remembered floor food");
   check(starPack.kind === "pack" && starPack.candidates[0] === "drop a bent spoon", "a full pack blocked floor food");
+  const shopState = { self: { hp: 8, max_hp: 40, coins: 0, inventory_names: ["a bent spoon"], inventory_items: [{ name: "a bent spoon", value: 1, damage: 0, armor: 0, slot: null }], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "The Storeroom", npcs: [{ name: "a shopkeeper" }], objects: [], exits: [], zone: "town" } };
+  const shopFood = focusFor({ state: shopState, memory: routeMemory, mind: emptyMind() });
+  const shopGuard = focusGuard({ focus: shopFood, command: "look", detours: 0, state: { room: { exits: [] } } });
+  check(shopFood.kind === "shop" && /sell/.test(shopFood.candidates[0]), "low HP and no coins did not sell loot for food");
+  check(shopGuard.forced && /sell/.test(shopGuard.command), "the shop focus did not force the sale");
   check(innEmpty.kind === "recover" && /Cell/.test(innEmpty.label) && foodEmpty.has("The Gilded Rat"), "an empty inn did not fall through to the bread");
   check(marketFood.kind === "recover" && /Cell/.test(marketFood.label), "recovery returned to an empty inn");
   check(cellEmpty.kind !== "recover" && foodEmpty.has("The Cell"), "an empty food source kept the recovery loop alive");
@@ -428,10 +464,20 @@ let webAI = { ok: true, why: [] };
   const focusCombat = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, hp: 20, max_hp: 20, enemies: [{ name: "a rat", hp: 1 }], techniques: [{ id: "bash" }], spells: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: routeMemory });
   check(focusCombat.kind === "combat" && focusCombat.candidates.includes("technique bash") && focusCombat.candidates.includes("wait") && !focusCombat.candidates.includes("flee") && !focusCombat.candidates.includes("battle") && !focusCombat.candidates.includes("attack a rat"), "the focus planner did not prioritize a winnable fight");
   const losingCombat = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, hp: 6, max_hp: 30, damage: 1, enemies: [{ name: "a golem", hp: 30, maxHp: 30 }], techniques: [], spells: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: routeMemory });
+  const losingFood = focusFor({ state: { self: { inventory_names: ["a loaf of bread"], worn: [], wielding: null, hp: 10, max_hp: 40, damage: 8, armor: 5, enemies: [{ name: "a red gate guard", hp: 22, maxHp: 22 }], techniques: [], spells: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: routeMemory });
+  const losingFoodGuard = focusGuard({ focus: losingFood, command: "technique cleave", detours: 0, state: { room: { exits: [] } } });
   const needlessFlee = focusGuard({ focus: focusCombat, command: "flee", detours: 0, state: { room: { exits: [] } } });
   check(losingCombat.candidates.includes("flee") && losingCombat.candidates[0] === "flee" && losingCombat.losing === true, "a losing fight did not put flee first");
+  check(losingFood.losing === true && /bread/.test(losingFood.candidates[0]), "a losing fight did not eat carried food first");
+  check(losingFoodGuard.forced && /bread/.test(losingFoodGuard.command), "a losing fight did not eat before a technique");
   const losingGuard = focusGuard({ focus: losingCombat, command: "technique bash", detours: 0, state: { room: { exits: [] } } });
   check(losingGuard.forced && losingGuard.command === "flee", "a losing fight allowed a technique instead of fleeing");
+  const dummyCombat = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, hp: 40, max_hp: 40, damage: 8, armor: 5, enemies: [{ name: "a training dummy", hp: 999, maxHp: 999, damage: 0 }], techniques: [], spells: [] }, room: { name: "The Training Yard", objects: [], exits: [], npcs: [] } }, memory: routeMemory });
+  check(dummyCombat.kind === "combat" && dummyCombat.losing === true && dummyCombat.candidates[0] === "flee", "an unkillable target was treated as winnable");
+  const dummyHunt = focusFor({ state: { self: { level: 5, xp: 1800, next_xp: 2000, hp: 40, max_hp: 40, damage: 8, armor: 5, enemies: [], active_quests: [], available_quests: [] }, room: { name: "A", objects: [], exits: [], npcs: [] } }, memory: { rooms: { A: {}, B: {} }, map: { A: { east: "B" }, B: {} }, hunts: [{ room: "B", name: "a training dummy", level: 1, maxHp: 999, damage: 0 }] }, mind: emptyMind() });
+  check(dummyHunt.kind !== "hunt", "the planner routed to an unkillable dummy");
+  const dummyAttack = validateCommand("attack a training dummy", { self: { damage: 8, enemies: [] }, room: { safe: false, npcs: [{ name: "a training dummy", hp: 999, maxHp: 999, aggression: 0 }], objects: [], exits: [], actors: [] } });
+  check(dummyAttack.ok === false, "an unkillable training dummy was attackable");
   check(needlessFlee.forced && needlessFlee.command === "technique bash", "the guard allowed a needless flee");
   const focusParty = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, enemies: [], party: null, active_quests: [], available_quests: [] }, room: { name: "The Winch Room", actors: ["ann"], npcs: [], objects: [], exits: [], actions: [], group_actions: [{ verb: "turn", target: "winch", size: 2 }] } }, memory: routeMemory });
   check(focusParty.kind === "party" && focusParty.candidates.includes("party invite ann"), "the focus planner did not form a party for a group action");
@@ -440,9 +486,16 @@ let webAI = { ok: true, why: [] };
   const frontierMemory = { rooms: { A: {}, B: {} }, map: { A: { east: "B" }, B: { east: "C" }, C: {} }, trail: ["A", "B"] };
   rememberResult(frontierMemory, { room: "B", command: "west", observation: "There is no west exit here.", tick: 1 });
   check(!frontierMemory.map.B.west && frontierMemory.map.B.east === "C", "a failed direction was not removed from the map");
-  const levelMemory = { rooms: { A: {}, B: {} }, map: { A: { south: "B" }, B: {} } };
-  rememberResult(levelMemory, { room: "A", command: "south", observation: "The Reliquary requires level 10.", exits: [{ dir: "south", key: "B" }] });
+  const levelMemory = { rooms: { A: {}, B: {}, C: {} }, map: { A: { south: "B", east: "C" }, B: {}, C: {} } };
+  rememberResult(levelMemory, { room: "A", command: "south", observation: "The Reliquary requires level 10.", exits: [{ dir: "south", key: "B" }, { dir: "east", key: "C" }] });
   check(!levelMemory.map.A.south, "a level-gated exit was not removed from the map");
+  rememberResult(levelMemory, { room: "A", command: "look", observation: "A quiet room.", exits: [{ dir: "south", key: "B" }, { dir: "east", key: "C" }] });
+  check(!levelMemory.map.A.south, "a level-gated exit was re-added");
+  const gateState = (level) => ({ self: { level, inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "A", key: "A", objects: [], exits: [{ dir: "south", room: "B", key: "B" }, { dir: "east", room: "C", key: "C" }], npcs: [] } });
+  const gatedFive = focusFor({ state: gateState(5), memory: levelMemory, mind: emptyMind() });
+  const gatedTen = focusFor({ state: gateState(10), memory: levelMemory, mind: emptyMind() });
+  check(gatedFive.kind === "explore" && gatedFive.candidates[0] === "east", "the planner retried a level-gated exit");
+  check(levelMemory.map.A.south === "B", "a now-legal level-gated exit was not restored");
   const ahead = frontier(frontierMemory, "B");
   check(ahead?.target === "C" && ahead.path[0] === "east", "the frontier did not find the nearest unvisited room");
   const exploreFocus = focusFor({ state: { self: { inventory_names: [], worn: [], wielding: null, enemies: [], active_quests: [], available_quests: [] }, room: { name: "B", objects: [], exits: [{ dir: "east", room: "C" }], npcs: [] } }, memory: frontierMemory });
@@ -989,6 +1042,27 @@ let accounts = { ok: true, why: [] };
   const world = loadWorld({ mode: "single" });
   let state = initialState(world.rooms, world.npcs, world.objects, world.start, world.climate, channelTable.channels);
   const run = (intents) => { const result = step({ state, rooms: world.rooms, intents }); state = result.state; return result.events; };
+  const dummyState = initialState(world.rooms, world.npcs, world.objects, 116, world.climate, channelTable.channels);
+  const dummy = dummyState.npcs.find((npc) => npc.id === "training-dummy");
+  const dummyActor = { id: "dummy-test", key: "dummy-test", name: "dummy-test", room: 116, level: 5, xp: 1000, hp: 40, maxHp: 40, mana: 8, maxMana: 8, visited: [116], quests: { active: [], completed: [] }, questCycles: {}, effects: [], wielding: null, guild: null, guildRank: null, spellbook: [] };
+  dummyState.actors = [dummyActor];
+  dummyState.engagements = [{ attackerId: dummyActor.id, targetId: dummy.id }];
+  const fled = step({ state: dummyState, rooms: world.rooms, intents: [{ kind: "flee", actorId: dummyActor.id, dir: "west", to: world.rooms[116].exits.west }] });
+  if (fled.state.actors.find((actor) => actor.id === dummyActor.id)?.xp !== 1000) {
+    accounts.ok = false;
+    accounts.why.push("fleeing the training dummy cost experience");
+  }
+  const guardRoom = 118;
+  const guard = dummyState.npcs.find((npc) => npc.id === "keep-gate-guard");
+  const guardActor = { ...dummyActor, id: "guard-test", key: "guard-test", name: "guard-test", room: guardRoom, visited: [guardRoom], xp: 1000 };
+  const guardState = initialState(world.rooms, world.npcs, world.objects, guardRoom, world.climate, channelTable.channels);
+  guardState.actors = [guardActor];
+  guardState.engagements = [{ attackerId: guardActor.id, targetId: guard.id }];
+  const guardFled = step({ state: guardState, rooms: world.rooms, intents: [{ kind: "flee", actorId: guardActor.id, dir: "west", to: world.rooms[guardRoom].exits.west }] });
+  if (guardFled.state.actors.find((actor) => actor.id === guardActor.id)?.xp !== 960) {
+    accounts.ok = false;
+    accounts.why.push("the flee penalty is not 5% capped at 40");
+  }
   run([{ kind: "join", actorId: "a", name: "agent" }]);
   run([{ kind: "register", actorId: "a", key: "alice", passwordHash: hash, salt }]);
   if (state.accounts.alice?.passwordHash !== hash) { accounts.ok = false; accounts.why.push("register did not write the password hash"); }

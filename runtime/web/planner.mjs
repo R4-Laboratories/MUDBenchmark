@@ -11,7 +11,7 @@ import { frontier, pathTo, displayRoom } from "./memory.mjs";
 const WEAPON = /sword|axe|mace|dagger|spear|hammer|staff|\bbow\b|knife|pick|blade|club/i;
 const ARMOR = /mail|plate|cloak|shield|helm|boots|gloves|bracers|apron|circlet|robe|hood|jerkin|cuirass|hauberk|mantle|charm|relic/i;
 const FOOD = /bread|stew|herb|ration|meat|apple|cheese|soup|loaf|berry|fish|biscuit|moonwater|starwater|\bale\b|water/i;
-const LIGHT = /lantern|torch|candle|lamp/i;
+const LIGHT = /lantern|torch|candle|\blamp\b(?!\s*oil)/i;
 
 const unique = (values) => [...new Set((values ?? []).filter(Boolean))];
 const roomName = (state) => state?.room?.name ?? null;
@@ -85,9 +85,13 @@ const huntRounds = (hunt, self) => Math.max(1, Math.ceil((hunt?.maxHp ?? hunt?.h
 const safeHunt = (hunt, self) => {
   if (!hunt?.room) return false;
   if ((hunt.level ?? 1) > (self?.level ?? 1)) return false;
+  const rounds = huntRounds(hunt, self);
+  if (rounds > 20) return false;
   const hp = self?.hp ?? self?.max_hp ?? 20;
-  const taken = huntRounds(hunt, self) * Math.max(0, (hunt.damage ?? 0) - (self?.armor ?? 0));
-  return taken < Math.max(1, hp) * 0.6;
+  const maxHp = self?.max_hp ?? hp;
+  if (hp < maxHp * 0.6) return false;
+  const taken = rounds * Math.max(0, (hunt.damage ?? 0) - (self?.armor ?? 0));
+  return taken < Math.max(1, hp) * 0.4;
 };
 
 /** Objects an active collect or deliver objective still needs; do not eat them. */
@@ -96,6 +100,18 @@ const questObjects = (self) => new Set((self?.active_quests ?? []).flatMap((ques
   .map((objective) => String(objective.objectName ?? objective.object ?? "").toLowerCase().replace(/^the /, "").trim())
   .filter(Boolean)));
 const isQuestObject = (name, objects) => [...objects].some((object) => object && String(name).toLowerCase().includes(object));
+
+/** Is an active quest's collect or deliver object on the floor here? */
+const questTakeHere = (self, room, from, fromName) => (self?.active_quests ?? []).some((quest) => (quest.objective_details ?? [])
+  .some((objective) => {
+    if (objective?.done) return false;
+    if (objective?.kind !== "collect" && objective?.kind !== "deliver") return false;
+    const objectName = String(objective.objectName ?? objective.object ?? "").toLowerCase().replace(/^the /, "").trim();
+    if (!objectName) return false;
+    const target = objective.objectRoomKey ?? objective.objectRoomName ?? null;
+    if (target !== from && target !== fromName) return false;
+    return (room?.objects ?? []).some((object) => object?.takeable && String(object.name ?? "").toLowerCase().includes(objectName));
+  }));
 
 /** The lowest-value carried item that is not needed by an active quest. */
 const packDrop = (self) => {
@@ -272,6 +288,19 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
   const room = state?.room ?? {};
   const from = room.key ?? room.name ?? null;
   const fromName = room.name ?? displayRoom(from);
+  const fromEntry = memory?.rooms?.[from];
+  if (fromEntry?.blocked) {
+    for (const [dir, gate] of Object.entries(fromEntry.blocked)) {
+      const required = typeof gate === "object" ? (gate?.level ?? 0) : Number(gate) || 0;
+      if (required > 0 && (self.level ?? 1) >= required) {
+        if (gate?.target) {
+          memory.map ??= {};
+          memory.map[from] = { ...(memory.map[from] ?? {}), [dir]: gate.target };
+        }
+        delete fromEntry.blocked[dir];
+      }
+    }
+  }
   const enemies = self.enemies ?? [];
   if (enemies.length) {
     const enemy = enemies[0];
@@ -284,16 +313,20 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     const enemyDamage = known?.damage ?? 3;
     const rounds = Math.ceil((enemyHp ?? 1) / Math.max(1, self.damage ?? 1));
     const taken = rounds * Math.max(0, enemyDamage - (self.armor ?? 0));
+    const maxHp = self.max_hp ?? 20;
+    const damaged = (self.effects ?? []).some((effect) => ["burn", "bleed"].includes(effect.id));
     const canWin = selfHp !== null && enemyHp !== null
-      && selfHp >= Math.max(8, (self.max_hp ?? 20) * 0.35)
-      && taken < selfHp * 0.5;
+      && rounds <= 20
+      && selfHp >= Math.max(10, maxHp * 0.6)
+      && taken < selfHp * 0.4
+      && !(damaged && selfHp < maxHp * 0.8);
     const focus = {
       kind: "combat",
       losing: !canWin,
       label: `survive ${enemy.name}`,
       reason: canWin ? "this fight is winnable; see it through" : "this fight is not winnable at this HP; leave it",
       candidates: unique([
-        canWin ? null : "flee",
+        canWin ? null : (food ? `${/\bale\b|tankard/i.test(food) ? "drink" : "eat"} ${food}` : "flee"),
         technique ? `technique ${technique}` : null,
         food ? `${/\bale\b|tankard/i.test(food) ? "drink" : "eat"} ${food}` : null,
         (self.spells ?? []).includes("mend") ? "cast mend" : null,
@@ -343,6 +376,21 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
         reason: `HP ${hp}/${maxHp}; food was seen there`,
         candidates: unique([foodAhead.path[0], "look", "inventory"]),
       }, memory, from, foodAhead.food.room);
+    }
+    const shopHere = (room.npcs ?? []).some((npc) => /shopkeeper|merchant|trader|smuggler/i.test(npc?.name ?? ""));
+    if (!questZone && shopHere && (self.coins ?? 0) < 3) {
+      const loot = (self.inventory_items ?? [])
+        .filter((item) => item?.name && (item.value ?? 0) > 0 && item.name !== self.wielding
+          && !(self.worn ?? []).includes(item.name) && !isQuestObject(item.name, protectedObjects) && !FOOD.test(item.name))
+        .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0];
+      if (loot) {
+        return withRoute({
+          kind: "shop",
+          label: `sell ${loot.name}`,
+          reason: `HP ${hp}/${maxHp}; no food or coins; sell loot for food`,
+          candidates: unique([`sell ${loot.name}`, "list", "inventory"]),
+        }, memory, from, from);
+      }
     }
     if (!questZone) {
       const inn = "The Gilded Rat";
@@ -398,19 +446,23 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     }, memory, from, from);
   }
 
+  const carriedLight = self.light === true || (self.inventory_names ?? []).some((name) => LIGHT.test(name));
   const roomGear = (room.objects ?? []).filter((object) => object.takeable && !object.forSale
-    && (LIGHT.test(object.name)
+    && ((LIGHT.test(object.name) && !carriedLight)
       || (WEAPON.test(object.name) && (!hasStats || (object.damage ?? 0) > mainDamage))
-      || (ARMOR.test(object.name) && (!hasStats || (object.armor ?? 0) > (self.equipment?.[object.slot]?.armor ?? 0)))));
-  if (roomGear.length) {
+      || (ARMOR.test(object.name) && (!hasStats || (object.armor ?? 0) > (self.equipment?.[object.slot]?.armor ?? 0)))))
+    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
+  if (roomGear.length && !questTakeHere(self, room, from, fromName)) {
     const drop = packDrop(self);
-    if (drop) return withRoute({ kind: "pack", label: `drop ${drop.name}`, reason: "pack full; make room for better gear", candidates: unique([`drop ${drop.name}`, "inventory"]) }, memory, from, from);
-    return withRoute({
-      kind: "take",
-      label: `take ${roomGear[0].name}`,
-      reason: "useful gear is on the floor",
-      candidates: unique([`take ${roomGear[0].name}`, "inventory", "look"]),
-    }, memory, from, from);
+    if (!drop || (roomGear[0].value ?? 0) > (drop.value ?? 0)) {
+      if (drop) return withRoute({ kind: "pack", label: `drop ${drop.name}`, reason: "pack full; make room for better gear", candidates: unique([`drop ${drop.name}`, "inventory"]) }, memory, from, from);
+      return withRoute({
+        kind: "take",
+        label: `take ${roomGear[0].name}`,
+        reason: "useful gear is on the floor",
+        candidates: unique([`take ${roomGear[0].name}`, "inventory", "look"]),
+      }, memory, from, from);
+    }
   }
 
   const groupAction = (room.group_actions ?? [])[0];
@@ -611,7 +663,8 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     .filter(([command, entry]) => /^(north|south|east|west|up|down|n|s|e|w|u|d)$/i.test(command) && (entry.stale ?? 0) > 0)
     .map(([command]) => command));
   const recent = new Set((memory?.trail ?? []).slice(-6));
-  const fresh = exits.filter((exit) => exit?.dir && !staleDirs.has(exit.dir));
+  const blockedDirs = new Set(Object.keys(current?.blocked ?? {}));
+  const fresh = exits.filter((exit) => exit?.dir && !staleDirs.has(exit.dir) && !blockedDirs.has(exit.dir));
   const unseen = fresh.find((exit) => exit?.room && !memory?.rooms?.[exit.room]);
   const notRecent = fresh.find((exit) => !exit?.room || !recent.has(exit.room));
   const exit = unseen?.dir ?? notRecent?.dir ?? fresh[0]?.dir ?? exits[0]?.dir ?? "look";
@@ -625,7 +678,7 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
 
 /** A bounded objective lock: two unrelated commands in a row yield to the focus. */
 export function focusGuard({ focus = null, command = "", detours = 0, state = null, strict = false, memory = null, distance = null } = {}) {
-  if (!focus || !["quest", "quest offer", "group action", "party", "explore", "hunt", "combat", "recover", "prep", "equip", "take", "pack", "action"].includes(focus.kind)) {
+  if (!focus || !["quest", "quest offer", "group action", "party", "explore", "hunt", "combat", "recover", "prep", "equip", "take", "pack", "action", "shop"].includes(focus.kind)) {
     return { command, detours: 0, forced: false };
   }
   const candidate = focus.route?.[0] ?? (focus.candidates ?? [])[0];
@@ -658,7 +711,7 @@ export function focusGuard({ focus = null, command = "", detours = 0, state = nu
     }
   }
   const concrete = !["look", "inventory", "quests", "score", "map"].includes(candidate);
-  if (strict || (["quest", "quest offer", "hunt", "recover", "prep", "equip", "take", "pack", "action"].includes(focus.kind) && concrete)) return { command: candidate, detours: 0, forced: true };
+  if (strict || (["quest", "quest offer", "hunt", "recover", "prep", "equip", "take", "pack", "action", "shop"].includes(focus.kind) && concrete)) return { command: candidate, detours: 0, forced: true };
   const next = (Number(detours) || 0) + 1;
   if (next < 2) return { command, detours: next, forced: false };
   return { command: candidate, detours: 0, forced: true };

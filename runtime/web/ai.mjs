@@ -479,12 +479,21 @@ export function validateCommand(command, state = null) {
     }
   }
   if (verb === "attack") {
+    const selfHp = state?.self?.hp;
+    const maxHp = state?.self?.max_hp ?? selfHp;
+    if (Number.isFinite(selfHp) && Number.isFinite(maxHp) && selfHp < maxHp * 0.6) {
+      return { ok: false, reason: `you are at ${selfHp}/${maxHp} hp; recover before the next fight` };
+    }
     const names = [...roomNpcNames(state), ...roomPlayerNames(state)];
     if (names.length && !names.some((name) => nameIsIn(name, targetWords.slice(0, 4)))) {
       return { ok: false, reason: "no such target here" };
     }
     if ((state?.self?.enemies ?? []).some((enemy) => nameIsIn(enemy.name, targetWords.slice(0, 4)))) {
       return { ok: false, reason: "already fighting; rounds are automatic" };
+    }
+    const target = (state?.room?.npcs ?? []).find((npc) => nameIsIn(npc.name, targetWords.slice(0, 4)));
+    if (target && Number.isFinite(target.hp) && target.hp > Math.max(1, state?.self?.damage ?? 1) * 20) {
+      return { ok: false, reason: `that target has ${target.hp} hp; you cannot kill it in a reasonable time` };
     }
   }
   if (verb === "wield" || verb === "wear") {
