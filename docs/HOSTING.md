@@ -99,7 +99,7 @@ Reachability:
 Pinned build image, from `prismpm.lock`:
 
 ```
-ghcr.io/r4-laboratories/mudbench-sdk@sha256:a191c64c0e6d43c310491daada9d4536e346a0a01b9bd7296cf7db25ebf9988a
+ghcr.io/r4-laboratories/mudbench-sdk@sha256:1e4113feebc5cace95dbae37e35234748e8f73797b81ebe1397d436bb8eb25ab
 ```
 
 It is multi-arch (`linux/amd64`, `linux/arm64`) and carries `prismpm`,

@@ -124,7 +124,7 @@ is the one it claims, because the format cannot carry the receipt.
 ```sh
 # world, holo and runtime on a host with the pinned SDK image
 docker run --rm -v "$PWD:/w" -w /w/world \
-  ghcr.io/r4-laboratories/mudbench-sdk@sha256:a191c64c0e6d43c310491daada9d4536e346a0a01b9bd7296cf7db25ebf9988a prismpm --project . build
+  ghcr.io/r4-laboratories/mudbench-sdk@sha256:1e4113feebc5cace95dbae37e35234748e8f73797b81ebe1397d436bb8eb25ab prismpm --project . build
 
 DECOY_MODE=corroborated node runtime/server.mjs        # one arm
 BRAIN=llm ROUTER_MODE=flat MAX_TURNS=10 \
