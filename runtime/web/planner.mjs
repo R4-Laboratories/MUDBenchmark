@@ -11,7 +11,7 @@ import { frontier, pathTo, displayRoom } from "./memory.mjs";
 const WEAPON = /sword|axe|mace|dagger|spear|hammer|staff|\bbow\b|knife|pick|blade|club/i;
 const ARMOR = /mail|plate|cloak|shield|helm|boots|gloves|bracers|apron|circlet|robe|hood|jerkin|cuirass|hauberk|mantle|charm|relic/i;
 const FOOD = /bread|stew|herb|ration|meat|apple|cheese|soup|loaf|berry|fish|biscuit|moonwater|starwater|\bale\b|water/i;
-const LIGHT = /lantern|torch|candle|lamp/i;
+const LIGHT = /lantern|torch|candle|\blamp\b(?!\s*oil)/i;
 
 const unique = (values) => [...new Set((values ?? []).filter(Boolean))];
 const roomName = (state) => state?.room?.name ?? null;
@@ -410,19 +410,23 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     }, memory, from, from);
   }
 
+  const carriedLight = self.light === true || (self.inventory_names ?? []).some((name) => LIGHT.test(name));
   const roomGear = (room.objects ?? []).filter((object) => object.takeable && !object.forSale
-    && (LIGHT.test(object.name)
+    && ((LIGHT.test(object.name) && !carriedLight)
       || (WEAPON.test(object.name) && (!hasStats || (object.damage ?? 0) > mainDamage))
-      || (ARMOR.test(object.name) && (!hasStats || (object.armor ?? 0) > (self.equipment?.[object.slot]?.armor ?? 0)))));
+      || (ARMOR.test(object.name) && (!hasStats || (object.armor ?? 0) > (self.equipment?.[object.slot]?.armor ?? 0)))))
+    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
   if (roomGear.length && !questTakeHere(self, room, from, fromName)) {
     const drop = packDrop(self);
-    if (drop) return withRoute({ kind: "pack", label: `drop ${drop.name}`, reason: "pack full; make room for better gear", candidates: unique([`drop ${drop.name}`, "inventory"]) }, memory, from, from);
-    return withRoute({
-      kind: "take",
-      label: `take ${roomGear[0].name}`,
-      reason: "useful gear is on the floor",
-      candidates: unique([`take ${roomGear[0].name}`, "inventory", "look"]),
-    }, memory, from, from);
+    if (!drop || (roomGear[0].value ?? 0) > (drop.value ?? 0)) {
+      if (drop) return withRoute({ kind: "pack", label: `drop ${drop.name}`, reason: "pack full; make room for better gear", candidates: unique([`drop ${drop.name}`, "inventory"]) }, memory, from, from);
+      return withRoute({
+        kind: "take",
+        label: `take ${roomGear[0].name}`,
+        reason: "useful gear is on the floor",
+        candidates: unique([`take ${roomGear[0].name}`, "inventory", "look"]),
+      }, memory, from, from);
+    }
   }
 
   const groupAction = (room.group_actions ?? [])[0];
