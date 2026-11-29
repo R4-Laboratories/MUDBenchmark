@@ -236,7 +236,8 @@ let webAI = { ok: true, why: [] };
   const pipeMind = emptyMind();
   addNote(pipeMind, "[place|The Gilded Rat]");
   addNote(pipeMind, "[other] [resource|a folded note]");
-  check(pipeMind.notes.includes("[place] The Gilded Rat") && pipeMind.notes.includes("[resource] a folded note"), "a pipe-style note tag was stored as syntax");
+  addNote(pipeMind, "[person: the innkeeper]");
+  check(pipeMind.notes.includes("[place] The Gilded Rat") && pipeMind.notes.includes("[resource] a folded note") && pipeMind.notes.includes("[person] the innkeeper"), "a pipe or colon note tag was stored as syntax");
   const statWorld = { rooms: { 1: { id: 1, name: "The Atrium", zone: "temple" }, 2: { id: 2, name: "The Vault", zone: "vault" } }, npcs: [{ id: "rat", name: "a sewer rat", xp: 8 }] };
   const statSpans = [
     { name: "world.quest", "quest.id": "q1", "quest.action": "complete", "quest.name": "The Salt Rose", "world.tick": "10" },

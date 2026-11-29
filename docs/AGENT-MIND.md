@@ -625,8 +625,9 @@ both the model and the scorecard.
 Models copy what they see: the first qwen run wrote `[place|The Gilded Rat]`
 and `[other] [resource|a folded note]` because the prompt showed the category
 list with pipes. The prompt now lists `[place]`, `[route]` and the rest as
-separate tags, and `parseItem` accepts both the pipe form and a nested tag, so
-older notes and a model's literal echo still land in the right category.
+separate tags, and `parseItem` accepts the pipe form, a colon form
+(`[person: the innkeeper]`) and a nested tag, so older notes and a model's
+literal echo still land in the right category.
 
 The system prompt now carries a **memory protocol**: read `NOTES` and `LESSONS`
 before choosing, write one durable note when something is learned, write one
