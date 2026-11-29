@@ -539,6 +539,16 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.100 (memory tag punctuation) accepts `[person: the innkeeper]` and a
+  nested `[place] [person: a market woman]` as well as the pipe form, so the
+  colon tags the second qwen run invented are no longer stored as `other`. The
+  prompt still asks for one discrete tag. Gate covers pipe, colon and nested
+  tags. The second qwen2.5:3b 120-turn run on v0.91.99 completed First Steps, A
+  Word in the Hall and Bread for the Shop (3 quests, 14 rooms, 400 XP, 0 deaths,
+  0 flees), wrote 105 notes and 119 lessons (16 notes and 20 lessons kept; 9
+  notes and 18 lessons reused), and joined the Mages' Guild; it still wrote
+  colon tags, which this release parses. World unchanged at 254 rooms / 17
+  zones / 25 quests / 114 mobiles / 270 objects (MB-382);
 - v0.91.99 (memory tags and the guild shop) fixes what the first real qwen2.5:3b
   run exposed. Models copied the prompt's category list as a pipe tag, so notes
   arrived as `[place|The Gilded Rat]` or `[other] [resource|a folded note]`; the

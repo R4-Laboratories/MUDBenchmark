@@ -79,6 +79,13 @@ function parseItem(text, categories, hints, fallback) {
       raw = "";
       break;
     }
+    const colon = inside.match(/^([a-z-]+)\s*:\s*(.+)$/i);
+    if (colon && categories.includes(colon[1].toLowerCase())) {
+      category = colon[1].toLowerCase();
+      body = clean(`${colon[2]} ${tag[2]}`, 220);
+      raw = "";
+      break;
+    }
     if (categories.includes(inside.toLowerCase())) {
       category = inside.toLowerCase();
       raw = tag[2];
