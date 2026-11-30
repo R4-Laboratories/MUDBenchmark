@@ -1,6 +1,6 @@
 # Next work
 
-Baseline: **v0.91.105**. The world has 254 rooms, 17 zones, 25 quests, 114 mobiles
+Baseline: **v0.91.106**. The world has 254 rooms, 17 zones, 25 quests, 114 mobiles
 and 270 objects. The run has a recorded win condition: level 10, all 25 quests
 and all 25 hidden ways, with the permanent Worldbreaker title. R4 memory, command grounding, scorecards
 and the public stats surface are live; signups are open. Every AI key is
@@ -138,7 +138,7 @@ memory or prompt system.
 | v0.91.103 | Sellable-only shop recovery; the 600-turn Bonsai shop loop (413 failed scroll sales) is closed | **done** (MB-388) |
 | v0.91.104 | Coach-repair precedence and the 20-turn global stall escape; the 231-blocked Corridor/Vault loop is closed | **done** (MB-390) |
 | v0.91.105 | Server-authoritative offline command outbox: seq/ack, durable sequence, reconnect replay and duplicate suppression | **done** (MB-392) |
-| v0.91.106 | Federated acquisition chain (XP, quests, skills), base migration and the fsync receipt journal | **in progress** (MB-394) |
+| v0.91.106 | Federated acquisition chain (XP, quests, skills), base migration and the fsync receipt journal | **done** (MB-394) |
 | backlog | Longer DeepSeek/Groq evidence; moderator/immortal decision; larger PvP sample; federation rework | optional |
 
 ## What is next
