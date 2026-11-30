@@ -1,7 +1,7 @@
 {
   "schema": "mudbenchmark/pacing/1",
-  "candidate": "c-c9f0a3d8f904",
-  "report": "092a3e2b90ce2cb98c7e5193efd06ea811a8293d14a2cc3cdee60a59098ef5bf",
+  "candidate": "c-156a05a8db8c",
+  "report": "fad60d996036358e935c3b00a9a31fa85dfd712942a9d13af96c7f7ebe23c8f8",
   "worldHash": "cec76af86dab85bcc2a80052c2fffc4aa3e3786bfb7103a8ccd55cb112e91ebf",
   "changes": [
     {
@@ -26,7 +26,7 @@
       "target": "moth",
       "field": "period",
       "from": 48,
-      "to": 36
+      "to": 27
     },
     {
       "group": "temple-period",
@@ -34,7 +34,7 @@
       "target": "rat",
       "field": "period",
       "from": 32,
-      "to": 24
+      "to": 20
     },
     {
       "group": "shop-price",
@@ -92,8 +92,8 @@
     "benefit": true,
     "bounds": true,
     "checks": true,
-    "candidate": "c-c9f0a3d8f904",
-    "report": "092a3e2b90ce2cb98c7e5193efd06ea811a8293d14a2cc3cdee60a59098ef5bf",
+    "candidate": "c-156a05a8db8c",
+    "report": "fad60d996036358e935c3b00a9a31fa85dfd712942a9d13af96c7f7ebe23c8f8",
     "worldHash": "cec76af86dab85bcc2a80052c2fffc4aa3e3786bfb7103a8ccd55cb112e91ebf",
     "kernel": "sha256:cc0cd971f1090692e7fad9ad7b23a3a35dada64168de74110b321d3e31c30258"
   }
