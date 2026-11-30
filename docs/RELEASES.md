@@ -539,6 +539,21 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.107 (federated items and locker) lets carried items travel. At
+  `travel` the source marks each carried object `federationHeld`, removing it
+  from rooms and from the leave drop; the signed claim carries the item
+  snapshots and their origin ids. The destination verifies every item against
+  the acquisition history and places it in an owner-only **federation locker**
+  in The Atrium. `open`, `take ... from` and `put ... in` refuse anyone but the
+  owner. A transferred item gets a `federation-<hash>` id at the destination
+  and keeps its origin id, so a world object with the same id does not collide.
+  On return, carried items transfer back the same way; items left in a locker
+  stay there. The area reset skips lockers and federation-held items. The
+  two-region test takes a cloak east, opens the locker, takes and wears it,
+  returns west, and finds it in the west locker; a second character is refused
+  at the east locker; item ids remain unique on both sides. World unchanged at
+  254 rooms / 17 zones / 25 quests / 114 mobiles (110 alive) / 270 objects
+  (MB-396);
 - v0.91.106 (federated history and receipts) adds the acquisition chain and the
   durable transfer journal. A character carries a hash-chained history of XP,
   quest and skill grants; the source includes it in the signed claim and the

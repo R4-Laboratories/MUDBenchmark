@@ -48,6 +48,22 @@ transfer. That entry records the pre-ledger XP and is explicitly a migration;
 it is not acquisition proof for the quests and skills already on the character.
 New characters accumulate real entries. Items are not yet part of the history.
 
+## Items and the federation locker
+
+Carried items now travel with the character. At `travel` the source marks each
+carried object `federationHeld`, which removes it from rooms and from the leave
+drop; the signed claim carries a snapshot with the original item id and its
+origin id. The destination validates every item, checks its item grant in the
+acquisition history, and places it in an **owner-only federation locker** in
+The Atrium. The locker is a fixed container; `open`, `take ... from`, and
+`put ... in` refuse anyone but the owner. A transferred item gets a
+`federation-<hash>` id at the destination and keeps `federationOriginId`, so a
+region that already has a world object with the same id does not collide with
+it. On the return trip, carried items are marked and transferred back the same
+way; items left in a locker stay there. The area reset skips lockers and
+federation-held items. Items are not wearable while in the locker; take and
+equip them after opening it.
+
 ## Transfer receipts
 
 Every accepted transfer is also written to an append-only receipt journal
@@ -60,8 +76,8 @@ journal refuses to start rather than silently accepting an old replay.
 
 ## What moves
 
-Moved: character name, level, XP, quests, quest cycles, spellbook, max mana and
-the acquisition history.
+Moved: character name, level, XP, quests, quest cycles, spellbook, max mana,
+the acquisition history and carried items (through the owner-only locker).
 
 Stays local to each region: guild membership and rank, faction standing, forge
 components, the Ring record, titles, discovered exits/details, ignored players
@@ -171,8 +187,9 @@ a process restart.
 
 ## Not implemented
 
-Item import, nested parent policies, offline players, divergence merging,
-browser redirects, mTLS, load-tested synchronous checkpoints, an operator tool
-for unresolved or expired transfers. The acquisition chain proves the region
-recorded each quest and skill; it does not prove the player earned it under the
-region's rules. The source region is trusted for its own ledger.
+Nested parent policies, offline players, divergence merging, browser redirects,
+mTLS, load-tested synchronous checkpoints, and an operator tool for unresolved
+or expired transfers. The acquisition chain proves the region recorded each
+quest and skill; it does not prove the player earned it under the region's
+rules. The source region is trusted for its own ledger. Items left in a
+destination locker stay there and are not merged back into the source region.

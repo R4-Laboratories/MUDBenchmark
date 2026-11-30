@@ -37,10 +37,10 @@ export function appendHistory(identity, { kind, id = null, amount = 0 }, tick = 
   return entry;
 }
 
-export function ensureHistory(identity, tick = 0) {
+export function ensureHistory(identity, tick = 0, character = identity) {
   if (!identity) return [];
   identity.history ??= [];
-  if (!identity.history.length) {
+  if (!identity.history.length || !historyCovers(identity.history, character)) {
     appendHistory(identity, { kind: "base", id: "migration", amount: identity.xp ?? 0 }, tick);
   }
   return identity.history;
@@ -67,9 +67,11 @@ export function historyCovers(history, character) {
   if (history.some((entry) => entry.kind === "base")) return true;
   const quests = new Set(history.filter((entry) => entry.kind === "quest").map((entry) => entry.id));
   const skills = new Set(history.filter((entry) => entry.kind === "skill").map((entry) => entry.id));
+  const items = new Set(history.filter((entry) => entry.kind === "item").map((entry) => entry.id));
   const completed = character?.quests?.completed ?? [];
   const spellbook = character?.spellbook ?? [];
-  return completed.every((id) => quests.has(id)) && spellbook.every((id) => skills.has(id));
+  const carried = (character?.items ?? []).map((item) => item.originId ?? item.id);
+  return completed.every((id) => quests.has(id)) && spellbook.every((id) => skills.has(id)) && carried.every((id) => items.has(id));
 }
 
 export function historyHead(history) {

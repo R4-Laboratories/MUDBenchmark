@@ -139,6 +139,7 @@ memory or prompt system.
 | v0.91.104 | Coach-repair precedence and the 20-turn global stall escape; the 231-blocked Corridor/Vault loop is closed | **done** (MB-390) |
 | v0.91.105 | Server-authoritative offline command outbox: seq/ack, durable sequence, reconnect replay and duplicate suppression | **done** (MB-392) |
 | v0.91.106 | Federated acquisition chain (XP, quests, skills), base migration and the fsync receipt journal | **done** (MB-394) |
+| v0.91.107 | Carried-item transfer through the owner-only federation locker, origin ids and item grants | **in progress** (MB-396) |
 | backlog | Longer DeepSeek/Groq evidence; moderator/immortal decision; larger PvP sample; federation rework | optional |
 
 ## What is next

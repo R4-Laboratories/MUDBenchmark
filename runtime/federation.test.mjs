@@ -282,6 +282,8 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
   p.send("play alice");
   await p.expect("[The Atrium]");
   await wait(300);
+  p.send("take cloak");
+  await p.expect("You take a grey cloak.");
   p.send("score");
   await p.expect("Level");
   await p.expect("123");
@@ -311,8 +313,16 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
   assert.equal(eastAfter.identities.alice.federationProof.claim.account, undefined);
   assert.equal(verify(null, Buffer.from(JSON.stringify(eastAfter.identities.alice.federationProof.claim)),
     keys.west.publicKey, Buffer.from(eastAfter.identities.alice.federationProof.signature, "base64url")), true);
-  assert.equal(westAfter.objects.find((object) => object.id === "cloak").room, 1);
-  assert.equal(eastAfter.objects.find((object) => object.id === "cloak").holder, null);
+  const westCloakAfter = westAfter.objects.find((object) => object.id === "cloak");
+  const eastCloakAfter = eastAfter.objects.find((object) => object.federationOriginId === "cloak");
+  const eastLocker = eastAfter.objects.find((object) => object.id.startsWith("federation-locker-"));
+  assert.equal(westCloakAfter.room, null);
+  assert.equal(westCloakAfter.federationHeld, true);
+  assert.equal(eastCloakAfter.holder, null);
+  assert.equal(eastCloakAfter.inside, eastLocker.id);
+  assert.equal(eastCloakAfter.federationHeld, true);
+  assert.equal(eastCloakAfter.federationOriginId, "cloak");
+  assert.equal(eastAfter.objects.filter((object) => object.id === "cloak").length, 1);
 
   let e = player(ports.east, `http://127.0.0.1:${ports.east}`);
   sockets.push(e);
@@ -326,6 +336,18 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
   await e.expect("123");
   e.send("cast spark");
   await e.expect("Spark is not recognized in this region.");
+  e.send("open federation locker");
+  await e.expect("You open a federation locker.");
+  e.send("take a grey cloak from a federation locker");
+  await e.expect("You take a grey cloak from a federation locker.");
+  const eve = player(ports.east, `http://127.0.0.1:${ports.east}`);
+  sockets.push(eve);
+  await eve.expect("Welcome to MUDBench.");
+  eve.send("register eve secret123");
+  await eve.expect("[The Atrium]");
+  eve.send("open federation locker");
+  await eve.expect("sealed to its owner");
+  eve.close();
 
   const back = await grantFor(eastLogin, "alice", "west", `http://127.0.0.1:${ports.west}`);
   e.send(`travel west ${b64u(back)}`);
@@ -346,6 +368,13 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
   assert.equal(returned.duelRating, 1040);
   assert.equal(returned.standing.ember, 3);
   assert.equal(returned.components.iron, 2);
+  const westReturned = JSON.parse(await readFile(westFile, "utf8"));
+  const westLocker = westReturned.objects.find((object) => object.id.startsWith("federation-locker-"));
+  const westReturnedCloak = westReturned.objects.find((object) => object.id === "cloak");
+  assert.equal(westReturnedCloak.holder, null);
+  assert.equal(westReturnedCloak.inside, westLocker.id);
+  assert.equal(westReturnedCloak.federationHeld, true);
+  assert.equal(westReturned.objects.filter((object) => object.id === "cloak").length, 1);
   assert.equal(JSON.parse(await readFile(join(directory, "east.json"), "utf8")).accounts[prism.prism].federation.status, "away");
 
   // Replaying the old grant must be refused.

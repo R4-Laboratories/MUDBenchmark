@@ -315,6 +315,7 @@ function advanceQuests(state, actor, event, events) {
         reward.room = null;
         reward.inside = null;
         reward.worn = false;
+        appendHistory(state.identities?.[actor.key], { kind: "item", id: reward.id }, state.tick);
       }
       awardCoins(state, actor, quest.rewards?.coins ?? 0, quest.id, events);
       current.completed.push(quest.id);
@@ -822,6 +823,7 @@ export function step({ state, rooms, intents, actions = [] }) {
             object.room = null;
             object.inside = null;
             object.worn = false;
+            appendHistory(next.identities?.[actor.key], { kind: "item", id: object.id }, next.tick);
           }
         } else if (effect.kind === "consume") {
           const object = next.objects.find((entry) => entry.id === effect.object);
@@ -1157,6 +1159,7 @@ export function step({ state, rooms, intents, actions = [] }) {
         object.inside = null;
         object.heldRoom = actor.room;
         object.worn = false;
+        appendHistory(next.identities?.[actor.key], { kind: "item", id: object.id }, next.tick);
         guild.vault = vault.filter((id) => id !== object.id);
         events.push({ onlyId: actor.id, text: `You withdraw ${object.name} from the guild vault.\r\n`, guild: { action: "withdraw", id: guild.id, name: guild.name, object: object.id } });
         events.push({ room: actor.room, text: `${actor.name} takes something from the guild vault.`, exceptId: actor.id });
@@ -1728,6 +1731,14 @@ export function step({ state, rooms, intents, actions = [] }) {
       const banked = bankHeldCoins(actor, next.objects);
       for (const object of next.objects) {
         if (object.holder !== actor.id) continue;
+        if (object.federationHeld) {
+          object.holder = null;
+          object.room = null;
+          object.inside = null;
+          object.heldRoom = null;
+          object.worn = false;
+          continue;
+        }
         object.holder = null;
         object.room = actor.room;
         object.inside = null;
@@ -2005,6 +2016,7 @@ export function step({ state, rooms, intents, actions = [] }) {
         object.room = null;
         object.heldRoom = actor.room;
         object.worn = false;
+        appendHistory(next.identities?.[actor.key], { kind: "item", id: object.id }, next.tick);
       }
       events.push({ room: actor.room, text: intent.messages?.others ?? `${actor.name} takes everything.`, exceptId: actor.id });
       events.push({ onlyId: actor.id, text: intent.messages?.actor ?? "You take everything.\r\n" });
@@ -2023,6 +2035,7 @@ export function step({ state, rooms, intents, actions = [] }) {
         object.room = null;
         object.heldRoom = actor.room;
         object.worn = false;
+        appendHistory(next.identities?.[actor.key], { kind: "item", id: object.id }, next.tick);
         events.push({ room: actor.room, text: intent.messages.others, exceptId: actor.id });
         events.push({ onlyId: actor.id, text: intent.messages.actor });
         continue;
@@ -2087,6 +2100,7 @@ export function step({ state, rooms, intents, actions = [] }) {
       object.room = null;
       object.heldRoom = actor.room;
       object.worn = false;
+      appendHistory(next.identities?.[actor.key], { kind: "item", id: object.id }, next.tick);
       events.push({ room: actor.room, text: intent.messages.others, exceptId: actor.id });
       events.push({ onlyId: actor.id, text: intent.messages.actor });
       continue;
@@ -2192,6 +2206,7 @@ export function step({ state, rooms, intents, actions = [] }) {
       object.holder = actor.id;
       object.room = null;
       object.heldRoom = intent.room;
+      appendHistory(next.identities?.[actor.key], { kind: "item", id: object.id }, next.tick);
       events.push({ room: actor.room, text: intent.messages.others, exceptId: actor.id });
       events.push({ onlyId: actor.id, text: intent.messages.actor });
       continue;
@@ -2591,6 +2606,7 @@ export function step({ state, rooms, intents, actions = [] }) {
     const vaultContainers = new Set(next.objects.filter((object) => isGuildVaultHolder(object.holder)).map((object) => object.id));
     for (const object of next.objects) {
       if (isGuildVaultHolder(object.holder) || vaultContainers.has(object.inside)) continue;
+      if (object.federationHeld || object.federationOwner) continue;
       if (object.holder !== null && object.holder !== undefined && (object.flags ?? []).includes("coin")) continue;
       object.holder = null;
       object.room = object.home;
