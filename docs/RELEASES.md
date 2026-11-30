@@ -539,6 +539,17 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.103 (sellable loot) stops the shop recovery loop. A 600-turn Bonsai
+  run spent 413 turns at The Storeroom trying to `sell a curled scroll`; the
+  scroll is a quest item and the shop refused it every time, while the planner
+  recomputed the same highest-value loot. Inventory items now carry `id`,
+  `quest` and `sellable`, and the shop focus only offers sellable items with a
+  real value. A low-HP agent with no coins will sell its spoon, not the quest
+  scroll, or move on to free food when there is nothing sellable. The 600-turn
+  run before the fix completed 6 quests / 22 rooms / 526 XP / score 859 with 413
+  failed sales; the 200-turn route+gear run remains 9 quests / 32 rooms / 713
+  XP / score 1246. Gate covers the quest-item exclusion. World unchanged at 254
+  rooms / 17 zones / 25 quests / 114 mobiles / 270 objects (MB-388);
 - v0.91.102 (route and gear) forces navigation. Once a quest or offer is
   chosen, the next compass step is sent immediately; the model still chooses
   which quest to accept, which objective to pursue and what action to take

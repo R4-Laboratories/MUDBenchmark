@@ -409,7 +409,7 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     const shopHere = (room.npcs ?? []).some((npc) => /shopkeeper|merchant|trader|smuggler/i.test(npc?.name ?? ""));
     if (!questZone && shopHere && (self.coins ?? 0) < 3) {
       const loot = (self.inventory_items ?? [])
-        .filter((item) => item?.name && (item.value ?? 0) > 0 && item.name !== self.wielding
+        .filter((item) => item?.name && item.sellable !== false && (item.value ?? 0) > 0 && item.name !== self.wielding
           && !(self.worn ?? []).includes(item.name) && !isQuestObject(item.name, protectedObjects) && !FOOD.test(item.name))
         .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0];
       if (loot) {
