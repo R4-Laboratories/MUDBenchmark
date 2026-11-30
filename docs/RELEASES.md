@@ -539,6 +539,22 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.106 (federated history and receipts) adds the acquisition chain and the
+  durable transfer journal. A character carries a hash-chained history of XP,
+  quest and skill grants; the source includes it in the signed claim and the
+  destination verifies the chain and checks that every completed quest and
+  known skill appears in it. A pre-ledger character gets one explicit `base`
+  migration entry at its first transfer, not acquisition proof. Every accepted
+  transfer is appended with fsync to `STATE_FILE.receipts.jsonl`, independent
+  of the bounded recent list in the state; an idempotent retry is accepted
+  while the transfer is active, a receipted transfer after the character moved
+  on is refused, and a changed payload under the same id is a conflict. A
+  corrupt journal refuses to start. `runtime/history.test.mjs` covers the
+  chain, tampering, coverage and the base migration;
+  `runtime/federation-receipts.test.mjs` covers append, reload, conflict and
+  corruption; the two-region federation test checks the history head. World
+  unchanged at 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects
+  (MB-394);
 - v0.91.105 (offline outbox) adds server-authoritative command continuity. A
   Prism character's commands typed while the socket is down are queued in
   `localStorage` (max 200), replayed after the automatic Prism resume, and sent
