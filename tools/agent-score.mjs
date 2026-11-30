@@ -254,7 +254,7 @@ try {
       hpAfter: after?.self?.hp ?? null,
       tickAfter: tick,
     });
-    if (turn % 20 === 0) console.log(`turn ${turn}: ${turnData.currentRoom} · ${decision.command}`);
+    if (turn % 10 === 0) console.log(`turn ${turn}: ${turnData.currentRoom} · ${decision.command} · focus ${turnData.focus?.kind ?? "none"}:${(turnData.focus?.label ?? "").slice(0, 60)} · forced ${decision.focusForced} · own ${decision.ownPlan}`);
   }
   const final = ai.state()?.self ?? null;
   const endedAt = Date.now();

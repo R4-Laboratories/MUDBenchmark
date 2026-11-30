@@ -494,6 +494,29 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
     }
   }
 
+  const shopUpgrade = (room.objects ?? []).filter((object) => object?.forSale
+    && ((WEAPON.test(object.name) && (!hasStats || (object.damage ?? 0) > mainDamage))
+      || (ARMOR.test(object.name) && (!hasStats || (object.armor ?? 0) > (self.equipment?.[object.slot]?.armor ?? 0)))))
+    .filter((object) => (self.coins ?? 0) >= (object.price ?? 0))
+    .sort((a, b) => (b.damage ?? 0) - (a.damage ?? 0) || (b.armor ?? 0) - (a.armor ?? 0))[0];
+  if (shopUpgrade) {
+    return withRoute({
+      kind: "buy gear",
+      label: `buy ${shopUpgrade.name}`,
+      reason: `a better ${WEAPON.test(shopUpgrade.name) ? "weapon" : "armour"} is for sale and affordable`,
+      candidates: unique([`buy ${shopUpgrade.name}`, "list", "score"]),
+    }, memory, from, from);
+  }
+  const smithyPath = routeFor(memory, from, "The Smithy");
+  if (mainDamage < 3 && (self.coins ?? 0) >= 14 && smithyPath.length) {
+    return withRoute({
+      kind: "buy gear",
+      label: "buy a short sword at The Smithy",
+      reason: `the current weapon has ${mainDamage} damage; a short sword has 3`,
+      candidates: unique([smithyPath[0], "score", "equipment"]),
+    }, memory, from, "The Smithy");
+  }
+
   const groupAction = (room.group_actions ?? [])[0];
   if (groupAction) {
     const party = self.party;
@@ -722,7 +745,7 @@ export function focusFor({ state = null, memory = null, mind = null, preferExplo
 
 /** A bounded objective lock: two unrelated commands in a row yield to the focus. */
 export function focusGuard({ focus = null, command = "", detours = 0, state = null, strict = false, memory = null, distance = null } = {}) {
-  if (!focus || !["quest", "quest offer", "group action", "party", "explore", "hunt", "combat", "recover", "prep", "equip", "take", "pack", "action", "shop", "guild"].includes(focus.kind)) {
+  if (!focus || !["quest", "quest offer", "group action", "party", "explore", "hunt", "combat", "recover", "prep", "equip", "take", "pack", "action", "shop", "guild", "buy gear"].includes(focus.kind)) {
     return { command, detours: 0, forced: false };
   }
   const candidate = focus.route?.[0] ?? (focus.candidates ?? [])[0];
@@ -762,12 +785,18 @@ export function focusGuard({ focus = null, command = "", detours = 0, state = nu
     }
   }
   const concrete = !["look", "inventory", "quests", "score", "map"].includes(candidate);
+  // Navigation is mechanical. Once a quest or an offer is chosen, the next
+  // route step is forced so a weak model cannot wander away from it; the model
+  // still chooses which quest to accept and what to do at the objective.
+  if (["quest", "quest offer"].includes(focus.kind) && /^(north|south|east|west|up|down)$/i.test(candidate)) {
+    return { command: candidate, detours: 0, forced: true };
+  }
   // Safety and housekeeping are immediate. The bigger choice — which quest,
   // hunt, prep or route to follow — gets one sanctioned detour so the model can
   // act on its own notes and plan. The strict mode removes the detour.
   const safety = ["recover", "pack"].includes(focus.kind);
   const housekeeping = ["equip", "take", "action", "shop"].includes(focus.kind);
-  const advised = ["quest", "quest offer", "hunt", "prep", "guild"].includes(focus.kind);
+  const advised = ["quest", "quest offer", "hunt", "prep", "guild", "buy gear"].includes(focus.kind);
   if (strict || ((safety || housekeeping) && concrete)) return { command: candidate, detours: 0, forced: true };
   const next = (Number(detours) || 0) + 1;
   if (advised && concrete) {

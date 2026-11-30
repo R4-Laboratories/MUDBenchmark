@@ -117,9 +117,16 @@ export function decideTurn(core, { reply = "", state = null, promptState = null,
   const fkey = `${focus?.kind}:${focus?.label}:${focus?.target ?? ""}`;
   if (core.focusKey !== fkey) { core.focusKey = fkey; core.focusDetours = 0; }
   const distance = focus?.kind === "explore" && focus?.target ? pathTo(core.memory, promptState?.room?.key ?? promptState?.room?.name, focus.target).length : null;
-  const lock = loopBroken
-    ? { command, detours: 0, forced: false }
-    : focusGuard({ focus, command, detours: core.focusDetours, state: promptState, strict: core.strict, memory: core.memory, distance });
+  const routeCandidate = focus?.route?.[0] ?? (focus?.candidates ?? [])[0] ?? null;
+  const routeStep = /^(north|south|east|west|up|down)$/i.test(String(routeCandidate ?? ""));
+  const hereKey = promptState?.room?.key ?? room ?? promptState?.room?.name;
+  const visits = Number(core.memory?.rooms?.[hereKey]?.visits ?? 0);
+  const stuckRoute = loopBroken && focus?.kind === "quest" && routeStep && visits >= 3;
+  const lock = stuckRoute
+    ? { command: routeCandidate, detours: 0, forced: true }
+    : loopBroken
+      ? { command, detours: 0, forced: false }
+      : focusGuard({ focus, command, detours: core.focusDetours, state: promptState, strict: core.strict, memory: core.memory, distance });
   core.focusDetours = lock.detours;
   if (lock.forced) command = lock.command;
   const candidate = focus?.route?.[0] ?? (focus?.candidates ?? [])[0] ?? null;

@@ -134,6 +134,7 @@ memory or prompt system.
 | v0.91.99 | Pipe/nested memory-tag parsing and discrete prompt tags, shop refusal wording, sale-before-buy and the unaffordable-buy guard | **done** (MB-380) |
 | v0.91.100 | Colon and nested memory-tag parsing for the tags a real model writes | **done** (MB-382) |
 | v0.91.101 | Loop-break command precedence over the focus step; Bonsai 200-turn evidence 0 → 5 quests | **done** (MB-384) |
+| v0.91.102 | Forced quest/offer navigation, stuck-route override and the shop gear focus; Bonsai 200 turns 5 → 9 quests / 1,246 | **in progress** (MB-386) |
 | backlog | Longer DeepSeek/Groq evidence; moderator/immortal decision; larger PvP sample; federation rework | optional |
 
 ## What is next

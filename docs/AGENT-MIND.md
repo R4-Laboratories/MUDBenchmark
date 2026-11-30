@@ -650,7 +650,13 @@ loop-break command now outranks the focus step for that turn: the guard used to
 pick a fresh exit and then have it overwritten by the same route candidate, and
 complying at one end of a two-room cycle reset the detour counter. Bonsai spent
 196 turns on that cycle before the fix; the same seed completed five quests
-after it. Safety and
+after it. Navigation is now forced for a chosen quest or offer: the model picks
+the quest, the objective and the action, while the next compass step is
+mechanical. A stuck route also wins over a loop-break exit after three visits
+to the room. The planner's gear focus buys an affordable better weapon or
+armour, or routes to The Smithy for a short sword when the current weapon is
+weak and 14 coins are carried. Bonsai's 200-turn run went from 5 quests / 22
+rooms / 707 to 9 quests / 32 rooms / 1,246 with 3 kills and a real weapon. Safety and
 housekeeping stay hard: recovery, pack making, equipping, taking a specific
 room item, a room action and a sale are sent immediately, as are illegal or
 blocked commands. Strict mode restores the immediate lock for comparison. The
