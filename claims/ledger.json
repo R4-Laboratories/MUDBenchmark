@@ -2405,6 +2405,12 @@
       "gate": ".github/workflows/gate.yml"
     },
     {
+      "id": "MB-397",
+      "level": "some-true",
+      "statement": "Production v0.91.107 transfers carried items through the owner-only federation locker. /world reports 254 rooms / 17 zones / 25 quests / 269 current objects (270 configured) and 110 living mobiles (114 configured); /federation/status is 403; /, /planner.mjs, /mind.mjs, /ai.mjs, /agent-profile.mjs and /agent-core.mjs are 200. At travel the source marks carried objects federationHeld, the signed claim carries item snapshots and origin ids, and the destination validates each item against the acquisition history before placing it in a fixed locker in The Atrium. open, take-from and put-in refuse anyone but the owner. A transferred item gets a federation-<hash> id and keeps federationOriginId, so world object ids do not collide. On return, carried items transfer back; items left in a locker stay. The area reset skips lockers and federation-held items. The two-region test takes a cloak east, opens the locker, takes it, returns west, finds it in the west locker, refuses a second character at the east locker, and keeps item ids unique. Main Gate 46374021313 green, publish 46375003001, release v0.91.107, deployed and verified on wick. The 4090 is busy with another project at 3210 MiB / 55%. Still open: nested policies beyond static skill inheritance, and the real multi-host partition matrix.",
+      "authority": "GitHub PR #123 merge a20cb05 2026-11-30; main Gate 46374021313; publish 46375003001; release v0.91.107; wick deploy, /world, /health, /, /planner.mjs, /mind.mjs, /ai.mjs, /agent-profile.mjs, /agent-core.mjs, /federation/status 403; nvidia-smi 3210 MiB 55%; local runtime/federation.test.mjs; tools/gate.mjs"
+    },
+    {
       "id": "MB-398",
       "level": "build",
       "statement": "v0.91.108 adds static nested skill policy. A child region inherits the parent's recognised skills and may only narrow them. MUD_REGION_PARENT_SKILLS is a static JSON list; the effective set is its intersection with the child's MUD_REGION_ALLOWED_SKILLS, so a child cannot widen the parent set and no live parent approval is required. A malformed list refuses to start. The federation config test covers inheritance, narrowing and an invalid parent skill. World is 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects.",
