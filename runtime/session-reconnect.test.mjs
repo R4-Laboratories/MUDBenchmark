@@ -173,6 +173,18 @@ test("browser reconnects after a region restart without losing the player sessio
   await evaluate('document.querySelector("#cmd").value = "quests"; document.querySelector("#entry").requestSubmit()');
   await expect('document.querySelector("#log").textContent.includes("Active quests:") && document.querySelector("#log").textContent.includes("A Curled Scroll (scroll)")', "quest after restart");
 
+  // Offline outbox: a command typed while the socket is down is queued,
+  // replayed after the automatic Prism resume, and acknowledged once.
+  server.kill("SIGTERM");
+  await new Promise((resolve) => server.once("exit", resolve));
+  await expect('document.querySelector("#state").textContent !== "connected"', "offline before queued command");
+  await evaluate('document.querySelector("#cmd").disabled = false; document.querySelector("#cmd").value = "inventory"; document.querySelector("#entry").requestSubmit()');
+  await expect('document.querySelector("#log").textContent.includes("queued")', "offline command queued");
+  server = startServer();
+  await readyServer();
+  await expect('!document.querySelector("#cmd").disabled && document.querySelector("#signed-name").textContent === "bob"', "resume after offline command");
+  await expect('document.querySelector("#log").textContent.includes("You are carrying")', "queued command replayed");
+
   const otherTab = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: "PUT" })).json();
   const otherSocket = new WebSocket(otherTab.webSocketDebuggerUrl);
   debugSockets.push(otherSocket);
