@@ -1375,6 +1375,10 @@
   let authed = false;
   let resumeCharacter = null;
   let resumeOnDisconnect = true;
+  let outbox = [];
+  let outboxKey = "";
+  let outboxSeq = 0;
+  let outboxBase = 0;
   let stick = true;
   let characterState = { account: "", characters: [], delegated: {} };
   let charactersRequested = false;
@@ -1769,15 +1773,43 @@
       }
       const stateLine = text.match(/^#state (.*)\r?\n?$/);
       if (stateLine) {
-        try { playState = JSON.parse(stateLine[1]); renderSheet(); renderHud(); } catch {}
+        try {
+          playState = JSON.parse(stateLine[1]);
+          renderSheet();
+          renderHud();
+          syncOutbox(playState?.self?.command_seq);
+        } catch {}
         return;
       }
       if (/^#tick \d+\r?\n?$/.test(text)) return;
+      const ackLine = text.match(/^#ack (\d+)(?: already)?\r?\n?$/);
+      if (ackLine) {
+        const seq = Number(ackLine[1]);
+        outboxBase = Math.max(outboxBase, seq);
+        outbox = outbox.filter((entry) => entry.seq > seq);
+        saveOutbox();
+        return;
+      }
+      const refusedLine = text.match(/^#refused (\d+) (.*)\r?\n?$/);
+      if (refusedLine) {
+        const seq = Number(refusedLine[1]);
+        outboxBase = Math.max(outboxBase, seq);
+        outbox = outbox.filter((entry) => entry.seq > seq);
+        saveOutbox();
+        append(`Queued command ${seq} refused: ${refusedLine[2]}`, "err");
+        return;
+      }
       appendPlay(text);
+      if (/is already active elsewhere/i.test(text)) {
+        authed = false;
+        cmd.disabled = true;
+        cmd.placeholder = "Choose a character";
+      }
       if (/signed in elsewhere/i.test(text)) {
         playAuth = null;
         resumeCharacter = null;
         prismSession = null;
+        clearOutbox();
         authed = false;
         signed.style.display = "none";
         cmd.disabled = true;
@@ -1838,12 +1870,79 @@
     };
   }
 
+  const outboxStorage = () => `mudbench-outbox:${characterState.account}:${signedName.textContent.trim()}`;
+  const loadOutbox = () => {
+    outboxKey = outboxStorage();
+    try { outbox = JSON.parse(localStorage.getItem(outboxKey)) ?? []; } catch { outbox = []; }
+    outbox = outbox
+      .filter((entry) => entry && Number.isInteger(entry.seq) && typeof entry.line === "string")
+      .sort((a, b) => a.seq - b.seq);
+    outboxSeq = outbox.reduce((max, entry) => Math.max(max, entry.seq), 0);
+    outboxBase = outboxSeq;
+  };
+  const saveOutbox = () => {
+    try { localStorage.setItem(outboxKey || outboxStorage(), JSON.stringify(outbox)); } catch {}
+  };
+  const clearOutbox = () => {
+    outbox = [];
+    try { localStorage.removeItem(outboxKey || outboxStorage()); } catch {}
+  };
+  const nextOutboxSeq = () => {
+    outboxSeq = Math.max(outboxSeq, outboxBase) + 1;
+    return outboxSeq;
+  };
+  const flushOutbox = () => {
+    if (!authed || !outbox.length || playSocket?.readyState !== WebSocket.OPEN) return;
+    if (!(playAuth === "prism" && characterState.account && signedName.textContent.trim())) return;
+    for (const entry of outbox) {
+      if (entry.sent) continue;
+      playSocket.send(`@${entry.seq} ${entry.line}\n`);
+      entry.sent = true;
+    }
+    saveOutbox();
+  };
+  const syncOutbox = (serverSeq) => {
+    if (!authed || !playState?.self || !characterState.account || !signedName.textContent.trim()) return;
+    if (outboxKey !== outboxStorage()) loadOutbox();
+    const last = Number(serverSeq);
+    if (Number.isInteger(last) && last >= 0) outboxBase = Math.max(outboxBase, last);
+    const before = outbox.length;
+    outbox = outbox.filter((entry) => entry.seq > outboxBase);
+    for (const entry of outbox) entry.sent = false;
+    if (before !== outbox.length) saveOutbox();
+    flushOutbox();
+  };
+
   const send = (line, echo) => {
     if (!line) return;
-    if (/^quit$/i.test(line.trim())) { resumeOnDisconnect = false; resumeCharacter = null; }
+    const trimmed = line.trim();
+    if (/^quit$/i.test(trimmed)) {
+      resumeOnDisconnect = false;
+      resumeCharacter = null;
+      clearOutbox();
+    }
     if (echo) append("> " + echo, "me");
-    if (playSocket?.readyState === WebSocket.OPEN) playSocket.send(line + "\n");
-    else append("(not connected)", "err");
+    if (playSocket?.readyState === WebSocket.OPEN) {
+      playSocket.send(line + "\n");
+      return;
+    }
+    // A Prism character resumes after reconnect without a password. Queue
+    // gameplay commands until then instead of dropping them; the server
+    // acknowledges each sequence and ignores a replay.
+    const meta = /^(prism|session-key|resume|play|create|travel|quit|metric|part|live|stream)\b/i.test(trimmed);
+    if (!meta && playAuth === "prism" && characterState.account && signedName.textContent.trim()) {
+      if (outboxKey !== outboxStorage()) loadOutbox();
+      if (outbox.length >= 200) {
+        outbox.shift();
+        append("(offline queue full; oldest command dropped)", "err");
+      }
+      const seq = nextOutboxSeq();
+      outbox.push({ seq, line: trimmed });
+      saveOutbox();
+      append(`(queued ${seq} until reconnect)`, "sys");
+      return;
+    }
+    append("(not connected)", "err");
   };
 
   const credential = (verb) => {

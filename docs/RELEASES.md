@@ -539,6 +539,20 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.105 (offline outbox) adds server-authoritative command continuity. A
+  Prism character's commands typed while the socket is down are queued in
+  `localStorage` (max 200), replayed after the automatic Prism resume, and sent
+  as `@<seq> <command>`. The server stores `commandSeq` in the character
+  identity, acknowledges a replay without executing it, and sends the
+  acknowledgement only after the tick's atomic state save, so the effects and
+  the sequence are one write. Queued commands bypass the human 250 ms input
+  interval; the queue cap bounds the burst. There is no client-side world
+  simulation: one region remains the authority and the world does not advance
+  while the client is offline. `runtime/offline-outbox.test.mjs` covers a first
+  sequence, a duplicate, durability across restart and a new sequence;
+  `runtime/session-reconnect.test.mjs` queues an inventory command through a
+  server restart and confirms it replayed once. Gate runs both. World unchanged
+  at 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects (MB-392);
 - v0.91.104 (exit and stall guards) fixes the blocked-direction loop all the
   models hit. A blocked command's coach repair is now sent even when the quest
   focus points at a different exit; previously the focus could override the

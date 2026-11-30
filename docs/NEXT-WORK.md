@@ -137,6 +137,7 @@ memory or prompt system.
 | v0.91.102 | Forced quest/offer navigation, stuck-route override and the shop gear focus; Bonsai 200 turns 5 → 9 quests / 1,246 | **done** (MB-386) |
 | v0.91.103 | Sellable-only shop recovery; the 600-turn Bonsai shop loop (413 failed scroll sales) is closed | **done** (MB-388) |
 | v0.91.104 | Coach-repair precedence and the 20-turn global stall escape; the 231-blocked Corridor/Vault loop is closed | **done** (MB-390) |
+| v0.91.105 | Server-authoritative offline command outbox: seq/ack, durable sequence, reconnect replay and duplicate suppression | **in progress** (MB-392) |
 | backlog | Longer DeepSeek/Groq evidence; moderator/immortal decision; larger PvP sample; federation rework | optional |
 
 ## What is next

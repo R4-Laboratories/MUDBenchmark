@@ -1192,6 +1192,7 @@ function selfState(actor) {
     name: actor.name,
     level: actor.level ?? 1,
     xp: actor.xp ?? 0,
+    command_seq: state.identities?.[actor?.key]?.commandSeq ?? 0,
     deaths: actor.deaths ?? 0,
     hidden: Boolean(actor.hidden),
     party: (() => {
@@ -1344,8 +1345,15 @@ async function r4Call(path, payload, timeout = 2000) {
 const r4Identity = (actor) => `prism:${actor.key}:${actor.name}`;
 
 async function handleCommand(id, line) {
-  const raw = line.trim();
+  let raw = line.trim();
   if (!raw) return;
+  let commandSeq = null;
+  const seqMatch = raw.match(/^@(\d{1,9}) ([\s\S]+)$/);
+  if (seqMatch) {
+    commandSeq = Number(seqMatch[1]);
+    raw = seqMatch[2].trim();
+    if (!raw) return;
+  }
   // Commands are case-insensitive; what a player says is not. Keep the words
   // as typed and lowercase only the parts used for matching.
   const parts = raw.split(/\s+/);
@@ -1359,6 +1367,14 @@ async function handleCommand(id, line) {
   }
   const rest = restRaw.map((part) => part.toLowerCase());
   const actor = actorById(id);
+  if (commandSeq !== null) {
+    if (!actor?.key) return sendTo(id, `#refused ${commandSeq} not signed in\r\n`);
+    const prior = Number(state.identities?.[actor.key]?.commandSeq ?? 0);
+    if (commandSeq <= prior) return sendTo(id, `#ack ${commandSeq} already\r\n`);
+    state.identities[actor.key].commandSeq = commandSeq;
+    const transport = transports.get(id);
+    if (transport) transport.ackSeq = Math.max(transport.ackSeq ?? 0, commandSeq);
+  }
 
   // The session-key answer is a login handshake, not a game command. It is
   // exempt from the 250 ms input budget and from the span/tick record.
@@ -1619,7 +1635,7 @@ async function handleCommand(id, line) {
   const resumeHandshake = verb === "resume" && resumeSession?.kind === "prism"
     && sessionConfirmed(resumeSession) && resumeSession.resumeAvailable;
   if (resumeHandshake) resumeSession.resumeAvailable = false;
-  if (!resumeHandshake && transport && !allowInput(transport.lastCommandAt, now, COMMAND_INTERVAL_MS)) {
+  if (commandSeq === null && !resumeHandshake && transport && !allowInput(transport.lastCommandAt, now, COMMAND_INTERVAL_MS)) {
     recordSpan("world.input", {
       "actor.id": id,
       "command": verb,
@@ -1629,7 +1645,7 @@ async function handleCommand(id, line) {
     }, 0);
     return sendTo(id, "You must wait a moment.\r\n");
   }
-  if (transport && !resumeHandshake) transport.lastCommandAt = now;
+  if (transport && !resumeHandshake && commandSeq === null) transport.lastCommandAt = now;
   // The accepted command and its tick. The same tick goes to the client in a
   // hidden line, so the transcript's turn and the span agree exactly.
   const redacted = redactCommand(raw);
@@ -3712,7 +3728,8 @@ function onTick() {
   const refreshIds = new Set(intents
     .filter((intent) => intent.actorId && intent.kind !== "login" && intent.kind !== "register")
     .map((intent) => intent.actorId));
-  const identityChanged = intents.some((intent) => ["login", "register", "password", "claim", "claimLegacy", "rebindLegacy", "createCharacter", "ownAccount", "retireAccount", "handoffCharacter", "revokeHandoff", "train", "guildAdvance", "ignore", "unignore", "setTitle", "learnFact", "clearQuestMigration"].includes(intent.kind));
+  const identityChanged = intents.some((intent) => ["login", "register", "password", "claim", "claimLegacy", "rebindLegacy", "createCharacter", "ownAccount", "retireAccount", "handoffCharacter", "revokeHandoff", "train", "guildAdvance", "ignore", "unignore", "setTitle", "learnFact", "clearQuestMigration"].includes(intent.kind))
+    || [...transports.values()].some((transport) => Number.isInteger(transport.ackSeq));
   const previousProgress = new Map(state.actors.filter((actor) => actor.key)
     .map((actor) => [actor.id, progressionSnapshot(actor)]));
   // Combat rounds and status effects change HP without a player intent. Keep
@@ -3768,6 +3785,11 @@ function onTick() {
   } else if ((result.checkpoint || identityChanged || progressChanged) && !saveState()) {
     console.error("state checkpoint failed; stopping before acknowledging changes");
     process.exit(1);
+  }
+  for (const [transportId, transport] of transports) {
+    if (!Number.isInteger(transport.ackSeq)) continue;
+    sendTo(transportId, `#ack ${transport.ackSeq}\r\n`);
+    transport.ackSeq = null;
   }
   for (const intent of intents) {
     if (intent.kind !== "login" && intent.kind !== "register") continue;
