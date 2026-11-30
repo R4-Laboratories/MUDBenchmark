@@ -719,3 +719,12 @@ kept offering a technique and the model kept taking it. A mobile named
 `training` is now excluded from winnable combat and from hunts regardless of
 the round estimate; the model still gets one practice attack, then the guard
 forces the flee. Gate covers the high-damage dummy case.
+
+The first completed 600-turn Bonsai run on v0.91.103 did not hold up: 5 quests,
+18 rooms, 454 XP, 0 deaths, 1 kill, and **231 blocked commands** (116 "no west
+exit", 114 "no south exit") at The Corridor, score 49. The route forcing and
+the focus/fallback guards disagree when the model keeps naming an exit the room
+does not have. The best completed Bonsai result remains the 200-turn route+gear
+run: 9 quests, 32 rooms, 713 XP, score 1,246. The next limit is the
+blocked-command fallback after two invalid directions; a 600-turn run should not
+be attempted again until that guard is fixed.
