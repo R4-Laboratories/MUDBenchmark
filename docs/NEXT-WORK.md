@@ -138,6 +138,7 @@ memory or prompt system.
 | v0.91.103 | Sellable-only shop recovery; the 600-turn Bonsai shop loop (413 failed scroll sales) is closed | **done** (MB-388) |
 | v0.91.104 | Coach-repair precedence and the 20-turn global stall escape; the 231-blocked Corridor/Vault loop is closed | **done** (MB-390) |
 | v0.91.105 | Server-authoritative offline command outbox: seq/ack, durable sequence, reconnect replay and duplicate suppression | **done** (MB-392) |
+| v0.91.106 | Federated acquisition chain (XP, quests, skills), base migration and the fsync receipt journal | **in progress** (MB-394) |
 | backlog | Longer DeepSeek/Groq evidence; moderator/immortal decision; larger PvP sample; federation rework | optional |
 
 ## What is next

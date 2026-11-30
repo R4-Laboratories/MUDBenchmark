@@ -305,6 +305,8 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
   assert.deepEqual(eastAfter.identities.alice.spellbook, []);
   assert.deepEqual(eastAfter.identities.alice.unrecognizedSkills, ["spark"]);
   assert.equal(eastAfter.identities.alice.federationProof.prism, prism.prism);
+  assert.equal(eastAfter.identities.alice.history[0].kind, "base");
+  assert.equal(eastAfter.identities.alice.federationProof.historyHead, eastAfter.identities.alice.history.at(-1).hash);
   assert.equal(eastAfter.identities.alice.federationProof.claim.character.passwordHash, undefined);
   assert.equal(eastAfter.identities.alice.federationProof.claim.account, undefined);
   assert.equal(verify(null, Buffer.from(JSON.stringify(eastAfter.identities.alice.federationProof.claim)),

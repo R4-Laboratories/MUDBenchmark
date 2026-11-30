@@ -5,7 +5,7 @@
 // password account must be claimed by a Prism id before it can travel.
 
 import { createHash, createPrivateKey, createPublicKey, sign, timingSafeEqual, verify } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { closeSync, existsSync, fsyncSync, openSync, readFileSync, writeSync } from "node:fs";
 import { SPELLS } from "./magic.mjs";
 import { verifyPrismAction } from "./prism-auth.mjs";
 
@@ -146,4 +146,39 @@ export function appendReceived(previous, transferId) {
   const list = Array.isArray(previous) ? previous : [];
   if (list.includes(transferId)) return list;
   return [...list, transferId].slice(-MAX_RECEIVED);
+}
+
+
+const TRANSFER_ID = /^[0-9a-f-]{36}$/;
+
+/** A durable, append-only receipt for every accepted transfer. The state file
+ * keeps a bounded recent list; this journal is the long-lived replay guard. */
+export function loadFederationReceipts(file) {
+  const receipts = new Map();
+  if (!file || !existsSync(file)) return receipts;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    let entry;
+    try { entry = JSON.parse(line); } catch {
+      throw new Error("federation receipts are unreadable; refusing to start");
+    }
+    if (!TRANSFER_ID.test(entry?.transferId ?? "") || typeof entry.hash !== "string" || typeof entry.from !== "string") {
+      throw new Error("federation receipts contain an invalid entry; refusing to start");
+    }
+    receipts.set(entry.transferId, entry);
+  }
+  return receipts;
+}
+
+export function appendFederationReceipt(file, { transferId, hash, from, at = Date.now() }) {
+  if (!TRANSFER_ID.test(transferId ?? "") || typeof hash !== "string" || typeof from !== "string") {
+    throw new Error("invalid federation receipt");
+  }
+  const fd = openSync(file, "a");
+  try {
+    writeSync(fd, `${JSON.stringify({ transferId, hash, from, at })}\n`);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
 }

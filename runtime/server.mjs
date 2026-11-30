@@ -50,7 +50,8 @@ import { loadStateFile, saveStateFile } from "./state.mjs";
 import { hudChanged, hudSnapshot } from "./hud.mjs";
 import { admissionWire } from "./admission-wire.mjs";
 import { markWayfarer, wayfarerLine, wayfarerState } from "./wayfarer.mjs";
-import { appendReceived, authenticatedPeer, federationConfig, readFederationBody, requestPeer, signClaim, skillAllowed, verifyClaim, verifyTravelGrant } from "./federation.mjs";
+import { appendFederationReceipt, appendReceived, authenticatedPeer, federationConfig, loadFederationReceipts, readFederationBody, requestPeer, signClaim, skillAllowed, verifyClaim, verifyTravelGrant } from "./federation.mjs";
+import { ensureHistory, historyCovers, historyHead, verifyHistory } from "./history.mjs";
 
 const HOLO_URL = process.env.HOLO_URL ?? "http://127.0.0.1:8082";
 const TELNET_PORT = Number(process.env.TELNET_PORT ?? 4000);
@@ -71,7 +72,19 @@ const COMMAND_INTERVAL_MS = Number(process.env.COMMAND_INTERVAL_MS ?? DEFAULT_IN
 const OWNER_TOKEN = process.env.MUDBENCH_OWNER_TOKEN ?? "";
 const FEDERATION = federationConfig();
 const FEDERATION_ORIGIN = FEDERATION?.origin ?? null;
+const FEDERATION_RECEIPTS_FILE = process.env.FEDERATION_RECEIPTS_FILE ?? `${STATE_FILE}.receipts.jsonl`;
+const federationReceipts = FEDERATION ? loadFederationReceipts(FEDERATION_RECEIPTS_FILE) : new Map();
 const federationBusy = new Set();
+
+function recordFederationReceipt(transferId, hash, from) {
+  if (federationReceipts.has(transferId)) return;
+  try {
+    appendFederationReceipt(FEDERATION_RECEIPTS_FILE, { transferId, hash, from });
+    federationReceipts.set(transferId, { transferId, hash, from, at: Date.now() });
+  } catch (error) {
+    console.error(`federation receipt not written: ${error.message}`);
+  }
+}
 
 function questOfferedTo(quest, actor, guilds = {}) {
   if (quest?.scope !== "guild") return true;
@@ -457,6 +470,7 @@ function validTransferCharacter(character, prism, name) {
     const spell = spellById(id);
     return !spell || spell.id !== id || spell.level > character.level;
   })) return false;
+  if (!Array.isArray(character.history) || !verifyHistory(character.history)) return false;
   return true;
 }
 
@@ -472,6 +486,7 @@ function receiveTransfer(from, payload) {
       !validName(name) || !validTransferCharacter(character, prism, name)) {
     throw new Error("invalid transfer");
   }
+  if (!historyCovers(character.history, character)) throw new Error("progression history does not cover the claim");
   // The Prism grant is signed for this destination origin and names this
   // character, transfer and region. A source-region signature alone is not
   // enough: the player must have authorised this handoff.
@@ -489,9 +504,22 @@ function receiveTransfer(from, payload) {
     if (previousCharacter && previousCharacter.owner !== prism) throw new Error("character name already belongs to this region");
     if (state.actors.some((actor) => actor.key === name)) throw new Error("character is online here");
     const transferHash = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const receipt = federationReceipts.get(claim.transferId);
+    if (receipt && receipt.hash !== transferHash) throw new Error("transfer receipt conflict");
     const federation = existing?.federation ?? {};
+    if (receipt) {
+      if (federation.status === "active" && federation.lastTransfer === claim.transferId
+        && federation.lastTransferHash === transferHash) {
+        recordFederationReceipt(claim.transferId, transferHash, from);
+        return;
+      }
+      throw new Error("transfer already used");
+    }
     if (federation.status === "active" && federation.lastTransfer === claim.transferId
-      && federation.lastTransferHash === transferHash) return;
+      && federation.lastTransferHash === transferHash) {
+      recordFederationReceipt(claim.transferId, transferHash, from);
+      return;
+    }
     if ((federation.received ?? []).includes(claim.transferId)) throw new Error("transfer already used");
     if (federation.characterId && federation.characterId !== claim.characterId) {
       throw new Error("character identity does not match the previous handoff");
@@ -536,11 +564,13 @@ function receiveTransfer(from, payload) {
       questCycles: character.questCycles,
       guild,
       guildRank: guild ? state.guilds[guild].members[name] : null,
-      federationProof: { claim, signature, grantHash: createHash("sha256").update(JSON.stringify(grant)).digest("hex"), prism },
+      history: character.history,
+      federationProof: { claim, signature, grantHash: createHash("sha256").update(JSON.stringify(grant)).digest("hex"), historyHead: historyHead(character.history), prism },
     };
     applySkillPolicy(state.identities[name]);
     try {
       federationSave();
+      recordFederationReceipt(claim.transferId, transferHash, from);
     } catch (error) {
       if (previousAccount) state.accounts[prism] = previousAccount;
       else delete state.accounts[prism];
@@ -627,6 +657,7 @@ async function travel(id, destination, token) {
     const characterId = liveAccount.federation?.characterId ?? randomUUID();
     // The source stores the signed grant and the progression in one durable
     // marker before leaving, so a crash can retry the same handoff.
+    const history = ensureHistory(character, state.tick);
     liveAccount.federation = {
       status: "outgoing",
       to: destination,
@@ -640,6 +671,7 @@ async function travel(id, destination, token) {
         spellbook: [...new Set([...(character.spellbook ?? []), ...(character.unrecognizedSkills ?? [])])],
         maxMana: character.maxMana ?? maxManaFor({ level: character.level, guild: character.guild }),
         questCycles: character.questCycles ?? {},
+        history,
       }),
     };
     federationSave();
