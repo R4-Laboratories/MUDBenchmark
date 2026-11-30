@@ -140,6 +140,7 @@ memory or prompt system.
 | v0.91.105 | Server-authoritative offline command outbox: seq/ack, durable sequence, reconnect replay and duplicate suppression | **done** (MB-392) |
 | v0.91.106 | Federated acquisition chain (XP, quests, skills), base migration and the fsync receipt journal | **done** (MB-394) |
 | v0.91.107 | Carried-item transfer through the owner-only federation locker, origin ids and item grants | **done** (MB-396) |
+| v0.91.108 | Static nested skill policy: parent set inherited and child-only narrowing | **in progress** (MB-398) |
 | backlog | Longer DeepSeek/Groq evidence; moderator/immortal decision; larger PvP sample; federation rework | optional |
 
 ## What is next
