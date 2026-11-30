@@ -145,6 +145,25 @@ test("a Prism travel grant names its region, character and audience", async () =
     MUD_REGION_ALLOWED_SKILLS: JSON.stringify(["mend"]),
   });
   assert.equal(skillAllowed(restricted, "spark"), false);
+  const inherited = federationConfig({
+    MUD_REGION_ID: "west",
+    MUD_REGION_ORIGIN: "http://127.0.0.1:9000",
+    MUD_REGION_PEERS: JSON.stringify({ east: { url: "http://127.0.0.1:9001", secret: SECRET, publicKey } }),
+    MUD_REGION_RULES: rulesFingerprint(),
+    MUD_REGION_SIGNING_KEY_FILE: keyFile,
+    MUD_REGION_ALLOWED_SKILLS: JSON.stringify(["mend", "spark"]),
+    MUD_REGION_PARENT_SKILLS: JSON.stringify(["mend"]),
+  });
+  assert.equal(skillAllowed(inherited, "mend"), true);
+  assert.equal(skillAllowed(inherited, "spark"), false);
+  assert.throws(() => federationConfig({
+    MUD_REGION_ID: "west",
+    MUD_REGION_ORIGIN: "http://127.0.0.1:9000",
+    MUD_REGION_PEERS: JSON.stringify({ east: { url: "http://127.0.0.1:9001", secret: SECRET, publicKey } }),
+    MUD_REGION_RULES: rulesFingerprint(),
+    MUD_REGION_SIGNING_KEY_FILE: keyFile,
+    MUD_REGION_PARENT_SKILLS: JSON.stringify(["not-a-spell"]),
+  }), /PARENT_SKILLS/);
   assert.equal(scrollTargetName(["recite", "a", "scroll", "of", "spark", "on", "a", "bard"], 5), "a bard");
   assert.equal(scrollTargetName(["recite", "a", "scroll", "of", "spark", "a", "bard"], -1), "a scroll of spark a bard");
   await rm(directory, { recursive: true, force: true });

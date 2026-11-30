@@ -539,6 +539,14 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.108 (nested skill policy) lets a child region inherit its parent's
+  recognised skills and narrow them. `MUD_REGION_PARENT_SKILLS` is a static
+  JSON list; the effective set is its intersection with the child's
+  `MUD_REGION_ALLOWED_SKILLS`, so a child cannot widen the parent set and no
+  live parent approval is required. A malformed list refuses to start. The
+  federation config test covers inheritance, narrowing and an invalid parent
+  skill. World unchanged at 254 rooms / 17 zones / 25 quests / 114 mobiles /
+  270 objects (MB-398);
 - v0.91.107 (federated items and locker) lets carried items travel. At
   `travel` the source marks each carried object `federationHeld`, removing it
   from rooms and from the leave drop; the signed claim carries the item

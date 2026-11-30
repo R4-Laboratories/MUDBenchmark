@@ -48,6 +48,16 @@ transfer. That entry records the pre-ledger XP and is explicitly a migration;
 it is not acquisition proof for the quests and skills already on the character.
 New characters accumulate real entries. Items are not yet part of the history.
 
+## Nested policies
+
+A child region inherits the parent's recognised skill set and may only narrow
+it. `MUD_REGION_PARENT_SKILLS` is a static JSON list from the parent standard;
+the effective set is the intersection of the parent list and the child's
+`MUD_REGION_ALLOWED_SKILLS`. A child cannot widen the parent set, and no live
+parent server has to approve each action. The policy is checked at startup and
+a malformed list refuses to start. This is the static part of nested policy;
+other parent standards are not inherited yet.
+
 ## Items and the federation locker
 
 Carried items now travel with the character. At `travel` the source marks each
@@ -187,9 +197,9 @@ a process restart.
 
 ## Not implemented
 
-Nested parent policies, offline players, divergence merging, browser redirects,
-mTLS, load-tested synchronous checkpoints, and an operator tool for unresolved
-or expired transfers. The acquisition chain proves the region recorded each
+Nested policies beyond static skill inheritance, offline players, divergence
+merging, browser redirects, mTLS, load-tested synchronous checkpoints, and an
+operator tool for unresolved or expired transfers. The acquisition chain proves the region recorded each
 quest and skill; it does not prove the player earned it under the region's
 rules. The source region is trusted for its own ledger. Items left in a
 destination locker stay there and are not merged back into the source region.

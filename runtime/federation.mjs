@@ -70,9 +70,16 @@ export function federationConfig(env = process.env) {
   if (!Array.isArray(allowedSkills) || allowedSkills.some((id) => !SPELLS.some((spell) => spell.id === id))) {
     throw new Error("MUD_REGION_ALLOWED_SKILLS must be an array of known skill IDs");
   }
+  // A child region inherits its parent's recognised skills and may only narrow
+  // them. This is a static policy statement, not a live parent approval call.
+  const parentSkills = env.MUD_REGION_PARENT_SKILLS === undefined ? null : JSON.parse(env.MUD_REGION_PARENT_SKILLS);
+  if (parentSkills !== null && (!Array.isArray(parentSkills) || parentSkills.some((id) => !SPELLS.some((spell) => spell.id === id)))) {
+    throw new Error("MUD_REGION_PARENT_SKILLS must be an array of known skill IDs");
+  }
+  const effectiveSkills = parentSkills === null ? allowedSkills : allowedSkills.filter((id) => parentSkills.includes(id));
   const maxAccounts = env.MUD_REGION_MAX_ACCOUNTS === undefined ? 2000 : Number(env.MUD_REGION_MAX_ACCOUNTS);
   if (!Number.isInteger(maxAccounts) || maxAccounts < 1) throw new Error("MUD_REGION_MAX_ACCOUNTS must be a positive integer");
-  return { id, origin: origin.origin, peers, protocol: FEDERATION_PROTOCOL, rules, privateKey, allowedSkills: new Set(allowedSkills), maxAccounts };
+  return { id, origin: origin.origin, peers, protocol: FEDERATION_PROTOCOL, rules, privateKey, allowedSkills: new Set(effectiveSkills), maxAccounts };
 }
 
 export const skillAllowed = (config, id) => !config || config.allowedSkills.has(id);
