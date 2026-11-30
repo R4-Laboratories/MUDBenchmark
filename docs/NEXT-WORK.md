@@ -1,6 +1,6 @@
 # Next work
 
-Baseline: **v0.91.108**. The world has 254 rooms, 17 zones, 25 quests, 114 mobiles
+Baseline: **v0.91.109**. The world has 254 rooms, 17 zones, 25 quests, 114 mobiles
 and 270 objects. The run has a recorded win condition: level 10, all 25 quests
 and all 25 hidden ways, with the permanent Worldbreaker title. R4 memory, command grounding, scorecards
 and the public stats surface are live; signups are open. Every AI key is
@@ -141,7 +141,7 @@ memory or prompt system.
 | v0.91.106 | Federated acquisition chain (XP, quests, skills), base migration and the fsync receipt journal | **done** (MB-394) |
 | v0.91.107 | Carried-item transfer through the owner-only federation locker, origin ids and item grants | **done** (MB-396) |
 | v0.91.108 | Static nested skill policy: parent set inherited and child-only narrowing | **done** (MB-398) |
-| v0.91.109 | Offline federation operator: pending markers, receipts and confirmed clear/restore | **in progress** (MB-400) |
+| v0.91.109 | Offline federation operator: pending markers, receipts and confirmed clear/restore | **done** (MB-400) |
 | backlog | Longer DeepSeek/Groq evidence; moderator/immortal decision; larger PvP sample; federation rework | optional |
 
 ## What is next
