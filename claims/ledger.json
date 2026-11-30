@@ -2361,6 +2361,12 @@
       "level": "some-true",
       "statement": "Production v0.91.103 sells only real loot. /world reports 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects; /federation/status is 403; /, /planner.mjs, /mind.mjs, /ai.mjs, /agent-profile.mjs and /agent-core.mjs are 200. Inventory items expose id, quest and sellable; the low-HP shop recovery only offers sellable items with a real value, so an agent sells its spoon rather than a quest scroll the shop refuses. The 600-turn Bonsai run on v0.91.102 completed 6 quests / 22 rooms / 526 XP / score 859 but spent 413 turns on a curled-scroll sale refusal. The first v0.91.103 600-turn validation was cut off when the SSH tunnel reached its two-hour timeout; by turn 180 it had 10 quests, 49 rooms, level 4 / 761 XP and 0 deaths, with The Drowned Ledger active. That partial run is not claimed as a completed score. Gate covers the quest-item exclusion. Main Gate 46338096723 green, publish 46339218786, release v0.91.103, deployed and verified on wick. The 4090 is serving the Bonsai validation at 17035 MiB / 100%.",
       "authority": "GitHub PR #119 merge cd25253 2026-11-30; main Gate 46338096723; publish 46339218786; release v0.91.103; wick deploy, /world, /health, /, /planner.mjs, /mind.mjs, /ai.mjs, /agent-profile.mjs, /agent-core.mjs, /federation/status 403; nvidia-smi 17035 MiB 100%; local /tmp/bonsai-route-600.json and /tmp/agent-score-85784/state.json; tools/agent-score.mjs; tools/gate.mjs"
+    },
+    {
+      "id": "MB-390",
+      "level": "build",
+      "statement": "v0.91.104 fixes the blocked-direction loop. A blocked command's coach repair is sent even when the quest focus points at a different exit; previously the focus could override the repair and send the agent back into the loop. After 20 turns with no new room, quest or XP, every model drops the stuck objective and takes an offer or the frontier; the escape was previously only enabled for weak models. The 600-turn Bonsai run on v0.91.103 ping-ponged between The Corridor and The Vault for 231 blocked commands (116 no west, 114 no south) and finished 5 quests / 454 XP / score 49. The 200-turn Bonsai run on the fix has 4 blocked commands and completes 9 quests in 26 rooms for 722 XP at level 4, with 3 kills, 0 deaths, 1 flee and score 1204. Gate covers coach-repair precedence and the 20-turn stall escape. World is 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects.",
+      "gate": "tools/gate.mjs"
     }
   ]
 }

@@ -539,6 +539,19 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.104 (exit and stall guards) fixes the blocked-direction loop all the
+  models hit. A blocked command's coach repair is now sent even when the quest
+  focus points at a different exit; previously the focus could override the
+  repair and send the agent straight back. After 20 turns with no new room,
+  quest or XP, every model drops the stuck objective and takes an offer or the
+  frontier; the escape was previously only enabled for weak models. The
+  600-turn Bonsai run on v0.91.103 ping-ponged between The Corridor and The
+  Vault for 231 blocked commands (116 "no west exit", 114 "no south exit") and
+  finished 5 quests / 454 XP / score 49. The 200-turn Bonsai run on this fix
+  has 4 blocked commands and completes 9 quests in 26 rooms for 722 XP at level
+  4, with 3 kills, 0 deaths, 1 flee and score 1204. Gate covers the coach-repair
+  precedence and the 20-turn stall escape. World unchanged at 254 rooms / 17
+  zones / 25 quests / 114 mobiles / 270 objects (MB-390);
 - v0.91.103 (sellable loot) stops the shop recovery loop. A 600-turn Bonsai
   run spent 413 turns at The Storeroom trying to `sell a curled scroll`; the
   scroll is a quest item and the shop refused it every time, while the planner
