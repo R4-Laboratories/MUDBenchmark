@@ -50,6 +50,8 @@ jobs:
         run: node --test runtime/federation.test.mjs
       - name: Federation receipts
         run: node --test runtime/federation-receipts.test.mjs
+      - name: Federation operator
+        run: node --test runtime/federation-operator.test.mjs
       - name: Acquisition history
         run: node --test runtime/history.test.mjs
       - name: Watch replay

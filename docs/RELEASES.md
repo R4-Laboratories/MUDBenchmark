@@ -539,6 +539,14 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.109 (federation operator) adds `tools/federation.mjs`: `--status`
+  lists accounts with a federation marker and the receipt count, `--receipts`
+  lists the journal, and `--clear <prism> --confirm` removes an outgoing
+  marker, returns federation-held items to the start room and writes the state
+  atomically with the normal backup. It refuses without `--confirm` and never
+  contacts the peer. `runtime/federation-operator.test.mjs` covers the pending
+  view, clear/restore and corrupt receipt lines. World unchanged at 254 rooms /
+  17 zones / 25 quests / 114 mobiles / 270 objects (MB-400);
 - v0.91.108 (nested skill policy) lets a child region inherit its parent's
   recognised skills and narrow them. `MUD_REGION_PARENT_SKILLS` is a static
   JSON list; the effective set is its intersection with the child's
