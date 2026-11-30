@@ -34,9 +34,34 @@ Shared bearer secrets still authenticate peer HTTP calls. They are a transport
 trust decision, not player identity. Non-loopback peer URLs and
 `MUD_REGION_ORIGIN` must use HTTPS; loopback HTTP is allowed for the local demo.
 
+## Acquisition history
+
+Each character carries a hash-chained `history` of the grants the region made:
+XP awards, completed quests and learned skills. The link is
+`{seq, prev, kind, id, amount, at, hash}`; `hash` covers the previous hash, so a
+removed or edited entry breaks the chain. The source includes the chain in the
+signed claim, and the destination verifies the chain and checks that every
+completed quest and known skill appears in it before applying the snapshot.
+
+A character created before the ledger gets one `base` entry at its first
+transfer. That entry records the pre-ledger XP and is explicitly a migration;
+it is not acquisition proof for the quests and skills already on the character.
+New characters accumulate real entries. Items are not yet part of the history.
+
+## Transfer receipts
+
+Every accepted transfer is also written to an append-only receipt journal
+(`STATE_FILE.receipts.jsonl`, fsync per line). The state file keeps only a
+bounded recent list, so the journal is the long-lived replay guard. A retry of
+the same payload while the destination still marks that transfer active is
+idempotent; a transfer id already receipted after the character moved on is
+refused, and the same id with a different payload is a conflict. A corrupt
+journal refuses to start rather than silently accepting an old replay.
+
 ## What moves
 
-Moved: character name, level, XP, quests, quest cycles, spellbook and max mana.
+Moved: character name, level, XP, quests, quest cycles, spellbook, max mana and
+the acquisition history.
 
 Stays local to each region: guild membership and rank, faction standing, forge
 components, the Ring record, titles, discovered exits/details, ignored players
@@ -146,9 +171,8 @@ a process restart.
 
 ## Not implemented
 
-Historical acquisition proof, item import, nested parent policies, offline
-players, divergence merging, browser redirects, mTLS, load-tested synchronous
-checkpoints, an operator tool for unresolved or expired transfers. The source region is
-trusted for the character's progression; a region signature proves which region
-made the claim, not that the player earned every skill under that region's
-rules.
+Item import, nested parent policies, offline players, divergence merging,
+browser redirects, mTLS, load-tested synchronous checkpoints, an operator tool
+for unresolved or expired transfers. The acquisition chain proves the region
+recorded each quest and skill; it does not prove the player earned it under the
+region's rules. The source region is trusted for its own ledger.

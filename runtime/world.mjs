@@ -19,6 +19,7 @@ import { FACTIONS } from "./factions.mjs";
 import { TECHNIQUES, techniqueForWeapon, techniqueReady } from "./techniques.mjs";
 import { currentEvent } from "./events.mjs";
 import { WORLDBREAKER_TITLE, completionState } from "./completion.mjs";
+import { appendHistory } from "./history.mjs";
 
 export { armorOf } from "./equipment.mjs";
 
@@ -129,6 +130,7 @@ function awardCoins(state, actor, amount, questId, events) {
 
 function awardXp(state, actor, amount, events) {
   actor.xp = (actor.xp ?? 0) + amount;
+  appendHistory(state.identities?.[actor.key], { kind: "xp", amount }, state.tick);
   const level = levelForXp(state.levels ?? DEFAULT_LEVELS, actor.xp);
   if (level > (actor.level ?? 1)) {
     actor.level = level;
@@ -316,6 +318,7 @@ function advanceQuests(state, actor, event, events) {
       }
       awardCoins(state, actor, quest.rewards?.coins ?? 0, quest.id, events);
       current.completed.push(quest.id);
+      appendHistory(state.identities?.[actor.key], { kind: "quest", id: quest.id }, state.tick);
       actor.questCycles = { ...(actor.questCycles ?? {}), [quest.id]: state.cycle ?? 0 };
       if (quest.rewards?.guildXp && actor.guild && state.guilds?.[actor.guild]) {
         const guild = state.guilds[actor.guild];
@@ -1935,6 +1938,7 @@ export function step({ state, rooms, intents, actions = [] }) {
       consumeCoins(coins);
       actor.spellbook = [...book, spell.id];
       actor.maxMana = maxManaFor(actor);
+      appendHistory(next.identities?.[actor.key], { kind: "skill", id: spell.id }, next.tick);
       events.push({ onlyId: actor.id, text: `You learn ${spell.name}.\r\n` });
       continue;
     }
@@ -1965,6 +1969,7 @@ export function step({ state, rooms, intents, actions = [] }) {
         if ((actor.spellbook ?? []).includes(spell.id)) continue;
         actor.spellbook = [...(actor.spellbook ?? []), spell.id];
         actor.maxMana = maxManaFor(actor);
+        appendHistory(next.identities?.[actor.key], { kind: "skill", id: spell.id }, next.tick);
         object.eaten = true;
         object.holder = null;
         object.room = null;
