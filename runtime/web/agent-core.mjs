@@ -58,7 +58,8 @@ export function beginTurn(core, { state = null, observation = "", room = null, t
   else { core.progressMark = mark; core.stallTurns = 0; }
   const planRepeated = Boolean(core.mind.plan && core.lastPlan === core.mind.plan);
   core.lastPlan = core.mind.plan;
-  let preferExplore = core.weak && (core.stallTurns >= 12 || (core.stallTurns >= 6 && planRepeated));
+  const stallLimit = core.weak ? 12 : 20;
+  let preferExplore = core.stallTurns >= stallLimit || (core.weak && core.stallTurns >= 6 && planRepeated);
   if (preferExplore && core.frontierTurns >= 8) {
     preferExplore = false;
     core.stallTurns = 0;
@@ -107,12 +108,16 @@ export function decideTurn(core, { reply = "", state = null, promptState = null,
   }
   core.coachRetries = 0;
   let command = parsed.command;
+  let coachRepaired = false;
   if (coachFallbackDue({ blocked: coach.blocked, valid: coach.validation.ok, count: core.blockedCounts.get(parsed.command) ?? 0 })) {
     command = coachAction(focus, promptState, core.mind, coach.repaired);
+    coachRepaired = true;
   } else if (coach.blocked) {
     command = coachAction(focus, promptState, core.mind, coach.repaired);
+    coachRepaired = true;
   } else if (!coach.validation.ok) {
     command = coach.repaired || "look";
+    coachRepaired = true;
   }
   const fkey = `${focus?.kind}:${focus?.label}:${focus?.target ?? ""}`;
   if (core.focusKey !== fkey) { core.focusKey = fkey; core.focusDetours = 0; }
@@ -122,11 +127,13 @@ export function decideTurn(core, { reply = "", state = null, promptState = null,
   const hereKey = promptState?.room?.key ?? room ?? promptState?.room?.name;
   const visits = Number(core.memory?.rooms?.[hereKey]?.visits ?? 0);
   const stuckRoute = loopBroken && focus?.kind === "quest" && routeStep && visits >= 3;
-  const lock = stuckRoute
-    ? { command: routeCandidate, detours: 0, forced: true }
-    : loopBroken
-      ? { command, detours: 0, forced: false }
-      : focusGuard({ focus, command, detours: core.focusDetours, state: promptState, strict: core.strict, memory: core.memory, distance });
+  const lock = coachRepaired
+    ? { command, detours: 0, forced: false }
+    : stuckRoute
+      ? { command: routeCandidate, detours: 0, forced: true }
+      : loopBroken
+        ? { command, detours: 0, forced: false }
+        : focusGuard({ focus, command, detours: core.focusDetours, state: promptState, strict: core.strict, memory: core.memory, distance });
   core.focusDetours = lock.detours;
   if (lock.forced) command = lock.command;
   const candidate = focus?.route?.[0] ?? (focus?.candidates ?? [])[0] ?? null;

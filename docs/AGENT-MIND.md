@@ -722,7 +722,11 @@ forces the flee. Gate covers the high-damage dummy case.
 
 The first completed 600-turn Bonsai run on v0.91.103 did not hold up: 5 quests,
 18 rooms, 454 XP, 0 deaths, 1 kill, and **231 blocked commands** (116 "no west
-exit", 114 "no south exit") at The Corridor, score 49. The route forcing and
+exit", 114 "no south exit") at The Corridor, score 49. Two guards now close it:
+a blocked command's coach repair is never overridden by the focus, and after 20
+turns with no new room, quest or XP every model drops the stuck objective for an
+offer or the frontier. The 200-turn Bonsai validation has 4 blocked commands and
+9 quests / 26 rooms / 722 XP / score 1,204. The route forcing and
 the focus/fallback guards disagree when the model keeps naming an exit the room
 does not have. The best completed Bonsai result remains the 200-turn route+gear
 run: 9 quests, 32 rooms, 713 XP, score 1,246. The next limit is the
