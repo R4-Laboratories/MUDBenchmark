@@ -448,6 +448,101 @@ function federationSave() {
 
 const LIVE_QUEST_IDS = new Set(QUESTS.quests.map((quest) => quest.id));
 
+function itemSnapshot(object) {
+  return {
+    id: object.id,
+    originId: object.federationOriginId ?? object.id,
+    name: object.name,
+    damage: Number.isInteger(object.damage) ? object.damage : 0,
+    armor: Number.isInteger(object.armor) ? object.armor : 0,
+    slot: object.slot ?? null,
+    value: Number.isInteger(object.value) ? object.value : 0,
+    flags: [...(object.flags ?? [])],
+    spell: object.spell ?? null,
+    plus: Number.isInteger(object.plus) ? object.plus : 0,
+    examine: typeof object.examine === "string" ? object.examine : null,
+  };
+}
+
+function validTransferItem(item) {
+  return Boolean(item)
+    && typeof item.id === "string" && item.id.length > 0 && item.id.length <= 120
+    && typeof item.name === "string" && item.name.length > 0 && item.name.length <= 120
+    && (item.originId === undefined || (typeof item.originId === "string" && item.originId.length > 0 && item.originId.length <= 120))
+    && (item.damage === undefined || (Number.isInteger(item.damage) && item.damage >= 0))
+    && (item.armor === undefined || (Number.isInteger(item.armor) && item.armor >= 0))
+    && (item.slot === undefined || item.slot === null || typeof item.slot === "string")
+    && (item.value === undefined || (Number.isInteger(item.value) && item.value >= 0))
+    && (item.flags === undefined || Array.isArray(item.flags))
+    && (item.plus === undefined || (Number.isInteger(item.plus) && item.plus >= 0));
+}
+
+function federationLocker(state, prism) {
+  const id = `federation-locker-${createHash("sha256").update(prism).digest("hex").slice(0, 16)}`;
+  let locker = state.objects.find((object) => object.id === id);
+  if (!locker) {
+    locker = {
+      id, name: "a federation locker", room: 1, holder: null, inside: null,
+      flags: ["fixed", "container"], open: false, federationOwner: prism,
+      home: null, homeInside: null, eaten: false, forSale: false, worn: false,
+      lit: false, examine: "A sealed travel locker. Only its owner can open it.",
+    };
+    state.objects.push(locker);
+  }
+  return locker;
+}
+
+const federationItemId = (prism, originId) => `federation-${createHash("sha256").update(`${prism}:${originId}`).digest("hex").slice(0, 24)}`;
+
+function federationItemTarget(state, prism, item) {
+  const originId = item.originId ?? item.id;
+  return state.objects.find((entry) => entry.federationOriginId === originId && entry.federationOwner === prism)
+    ?? state.objects.find((entry) => entry.id === originId && entry.federationHeld)
+    ?? null;
+}
+
+function placeFederationItems(state, prism, items) {
+  if (!Array.isArray(items) || !items.length) return;
+  // Validate every item before touching the world so a rejected transfer does
+  // not leave a half-created locker or a moved item behind.
+  for (const item of items) {
+    if (!validTransferItem(item)) throw new Error("invalid transferred item");
+    const object = federationItemTarget(state, prism, item);
+    if (!object) continue;
+    if (object.holder !== null && object.holder !== undefined) {
+      const holder = state.actors.find((actor) => actor.id === object.holder);
+      if (holder?.key) throw new Error(`item ${item.name} is held by another character`);
+    }
+    if (object.room !== null && object.room !== undefined && !object.federationHeld) {
+      throw new Error(`item ${item.name} is already in this region`);
+    }
+    if (object.federationOwner && object.federationOwner !== prism) {
+      throw new Error(`item ${item.name} is in another locker`);
+    }
+  }
+  const locker = federationLocker(state, prism);
+  for (const item of items) {
+    const originId = item.originId ?? item.id;
+    let object = federationItemTarget(state, prism, item);
+    if (!object) {
+      object = {
+        id: item.id && !state.objects.some((entry) => entry.id === item.id) ? item.id : federationItemId(prism, originId),
+        home: null, homeInside: null, holder: null, room: null, inside: null,
+        eaten: false, open: false, lit: false, worn: false, forSale: false,
+      };
+      state.objects.push(object);
+    }
+    Object.assign(object, {
+      name: item.name, damage: item.damage ?? 0, armor: item.armor ?? 0, slot: item.slot ?? null,
+      value: item.value ?? 0, flags: [...(item.flags ?? [])], spell: item.spell ?? null,
+      plus: item.plus ?? 0, examine: item.examine ?? object.examine ?? null,
+      holder: null, room: null, inside: locker.id, heldRoom: null, eaten: false,
+      open: false, lit: false, worn: false, forSale: false, federationHeld: true,
+      federationOriginId: originId,
+    });
+  }
+}
+
 function validTransferCharacter(character, prism, name) {
   const quests = character?.quests;
   const active = Array.isArray(quests?.active) ? quests.active : null;
@@ -471,6 +566,10 @@ function validTransferCharacter(character, prism, name) {
     return !spell || spell.id !== id || spell.level > character.level;
   })) return false;
   if (!Array.isArray(character.history) || !verifyHistory(character.history)) return false;
+  if (!Array.isArray(character.items) || character.items.length > 64) return false;
+  if (new Set(character.items.map((item) => item?.id)).size !== character.items.length) return false;
+  if (new Set(character.items.map((item) => item?.originId ?? item?.id)).size !== character.items.length) return false;
+  if (!character.items.every(validTransferItem)) return false;
   return true;
 }
 
@@ -531,6 +630,7 @@ function receiveTransfer(from, payload) {
       throw new Error("region account cap reached");
     }
     const previousAccount = existing ? { ...existing } : null;
+    const objectsBefore = state.objects.map((object) => structuredClone(object));
     const localGuild = previousCharacter?.guild;
     const guild = state.guilds?.[localGuild]?.members?.[name] ? localGuild : null;
     const accountFields = previousAccount ? { ...previousAccount } : { kind: "prism", name: prism, characters: [] };
@@ -567,11 +667,13 @@ function receiveTransfer(from, payload) {
       history: character.history,
       federationProof: { claim, signature, grantHash: createHash("sha256").update(JSON.stringify(grant)).digest("hex"), historyHead: historyHead(character.history), prism },
     };
+    placeFederationItems(state, prism, character.items);
     applySkillPolicy(state.identities[name]);
     try {
       federationSave();
       recordFederationReceipt(claim.transferId, transferHash, from);
     } catch (error) {
+      state.objects = objectsBefore;
       if (previousAccount) state.accounts[prism] = previousAccount;
       else delete state.accounts[prism];
       if (previousCharacter) state.identities[name] = previousCharacter;
@@ -657,7 +759,13 @@ async function travel(id, destination, token) {
     const characterId = liveAccount.federation?.characterId ?? randomUUID();
     // The source stores the signed grant and the progression in one durable
     // marker before leaving, so a crash can retry the same handoff.
-    const history = ensureHistory(character, state.tick);
+    const carried = state.objects.filter((object) => object.holder === current.id && !object.eaten);
+    const history = ensureHistory(character, state.tick, {
+      quests: character.quests,
+      spellbook: [...new Set([...(character.spellbook ?? []), ...(character.unrecognizedSkills ?? [])])],
+      items: carried.map(itemSnapshot),
+    });
+    for (const object of carried) object.federationHeld = true;
     liveAccount.federation = {
       status: "outgoing",
       to: destination,
@@ -672,6 +780,7 @@ async function travel(id, destination, token) {
         maxMana: character.maxMana ?? maxManaFor({ level: character.level, guild: character.guild }),
         questCycles: character.questCycles ?? {},
         history,
+        items: carried.map(itemSnapshot),
       }),
     };
     federationSave();
@@ -3482,6 +3591,7 @@ async function handleCommand(id, line) {
       (o.holder === actor.id || o.room === actor.room) && !o.eaten);
     if (!container) return sendTo(id, `${render(messages.noContainer, { words: containerWords.join(" ") })}\r\n`);
     if (!(container.flags ?? []).includes("container")) return sendTo(id, `${render(messages.noContainer, { words: containerWords.join(" ") })}\r\n`);
+    if (container.federationOwner && container.federationOwner !== (actor.account ?? actor.key)) return sendTo(id, "That federation locker is sealed to its owner.\r\n");
     if (!container.open) return sendTo(id, `${render(messages.closed, { target: container.name })}\r\n`);
     const object = findObject(what.trim(), (o) => o.inside === container.id && !o.eaten);
     if (!object) return sendTo(id, `${render(messages.empty, { words: what.trim(), target: container.name })}\r\n`);
@@ -3533,6 +3643,7 @@ async function handleCommand(id, line) {
       (o.holder === actor.id || o.room === actor.room) && !o.eaten);
     if (!container) return sendTo(id, `${render(messages.noContainer, { words: parts.slice(1).join(" ").trim() })}\r\n`);
     if (!(container.flags ?? []).includes("container")) return sendTo(id, `${render(messages.noContainer, { words: parts.slice(1).join(" ").trim() })}\r\n`);
+    if (container.federationOwner && container.federationOwner !== (actor.account ?? actor.key)) return sendTo(id, "That federation locker is sealed to its owner.\r\n");
     if (!container.open) return sendTo(id, `${render(messages.closed, { target: container.name })}\r\n`);
     const held = state.objects.filter((o) => o.inside === container.id && !o.eaten).length;
     if (held >= container.capacity) return sendTo(id, `${render(messages.full, { target: container.name })}\r\n`);
@@ -3550,6 +3661,7 @@ async function handleCommand(id, line) {
       (o.holder === actor.id || o.room === actor.room) && !o.eaten);
     if (!container) return sendTo(id, `${render(messages.missing, { words })}\r\n`);
     if (!(container.flags ?? []).includes("container")) return sendTo(id, `${render(messages.notContainer, { words })}\r\n`);
+    if (container.federationOwner && container.federationOwner !== (actor.account ?? actor.key)) return sendTo(id, "That federation locker is sealed to its owner.\r\n");
     if (container.open === (named === "open")) return sendTo(id, `${render(messages.already, { object: container.name })}\r\n`);
     pending.push({ kind: named, actorId: id, objectId: container.id, messages: {
       actor: render(messages.actor, { object: container.name }),
