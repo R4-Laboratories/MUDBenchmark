@@ -539,6 +539,22 @@ Rehearsed 2026-11-16:
   speaking, opened the Twin Door with one hidden partner and took the crown.
   Gate covers the death penalty, level gates, twin door, hide visibility and
   prompt (MB-286/287/288);
+- v0.91.102 (route and gear) forces navigation. Once a quest or offer is
+  chosen, the next compass step is sent immediately; the model still chooses
+  which quest to accept, which objective to pursue and what action to take
+  there. A stuck quest route also outranks a loop-break exit when the room has
+  been visited three times. The planner gains a gear focus: it buys an
+  affordable better weapon or armour at the counter, routes to The Smithy for a
+  short sword when the current weapon is weak and it has 14 coins, and still
+  lets recovery and free room gear come first. The scorecard logs focus kind,
+  label, forced/own-plan every ten turns. A 200-turn Bonsai 2.5 27B run with
+  the loop fix alone scored 707 with 5 quests / 22 rooms / 300→420 XP; with
+  route and gear it completed 9 quests in 32 rooms for 713 XP at level 4, with
+  3 kills, 0 deaths, 1 flee and score 1246. It bought 3 items, sold 1, and
+  completed The Vault Guardian and The High Walk. Gate covers forced quest and
+  offer routes, the stuck-route override, the smithy route, the affordable
+  weapon purchase, the poor purchase and the shop-gear guard. World unchanged
+  at 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects (MB-386);
 - v0.91.101 (loop-break precedence) lets the loop guard win. The guard ran before
   the focus step, but `focusGuard` then overwrote its fresh exit with the same
   route candidate. Any agent that complied with the focus at one end of a
