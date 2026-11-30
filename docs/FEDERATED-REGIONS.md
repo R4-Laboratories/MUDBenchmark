@@ -128,6 +128,24 @@ bounded to the last 64. The source region keeps the signed grant and snapshot in
 the same durable marker, so a process crash at the handoff does not silently
 lose the retry.
 
+## Operator recovery
+
+`tools/federation.mjs` is the offline operator view:
+
+```sh
+node tools/federation.mjs --status
+node tools/federation.mjs --receipts
+node tools/federation.mjs --clear <prism> --confirm
+```
+
+`--status` lists accounts with a federation marker and counts the receipt
+journal. `--clear` only accepts an `outgoing` marker: it removes the marker,
+returns the federation-held items to the region's start room, and writes the
+state atomically with the normal rotating backup. It refuses without
+`--confirm`. It does not contact the peer; an unresolved transfer should be
+cleared only after the operator has established that the destination did not
+accept it, or after the grant has expired.
+
 ## Local demonstration
 
 From the repository root, install runtime dependencies with
