@@ -2355,6 +2355,12 @@
       "level": "build",
       "statement": "v0.91.103 stops the shop recovery loop on quest items. A 600-turn Bonsai 2.5 27B run spent 413 turns at The Storeroom trying to sell a curled scroll; the scroll is a quest item, the shop refused it every time, and the planner recomputed the same highest-value loot. Inventory items now carry id, quest and sellable, and the shop focus only offers sellable items with a real value. A low-HP agent with no coins sells its spoon rather than the quest scroll, or moves on to free food when nothing is sellable. The 600-turn run before the fix completed 6 quests / 22 rooms / 526 XP / score 859 with 413 failed sales; the 200-turn route+gear run remains 9 quests / 32 rooms / 713 XP / score 1246. Gate covers the quest-item exclusion. World is 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects.",
       "gate": "tools/gate.mjs"
+    },
+    {
+      "id": "MB-389",
+      "level": "some-true",
+      "statement": "Production v0.91.103 sells only real loot. /world reports 254 rooms / 17 zones / 25 quests / 114 mobiles / 270 objects; /federation/status is 403; /, /planner.mjs, /mind.mjs, /ai.mjs, /agent-profile.mjs and /agent-core.mjs are 200. Inventory items expose id, quest and sellable; the low-HP shop recovery only offers sellable items with a real value, so an agent sells its spoon rather than a quest scroll the shop refuses. The 600-turn Bonsai run on v0.91.102 completed 6 quests / 22 rooms / 526 XP / score 859 but spent 413 turns on a curled-scroll sale refusal. The first v0.91.103 600-turn validation was cut off when the SSH tunnel reached its two-hour timeout; by turn 180 it had 10 quests, 49 rooms, level 4 / 761 XP and 0 deaths, with The Drowned Ledger active. That partial run is not claimed as a completed score. Gate covers the quest-item exclusion. Main Gate 46338096723 green, publish 46339218786, release v0.91.103, deployed and verified on wick. The 4090 is serving the Bonsai validation at 17035 MiB / 100%.",
+      "authority": "GitHub PR #119 merge cd25253 2026-11-30; main Gate 46338096723; publish 46339218786; release v0.91.103; wick deploy, /world, /health, /, /planner.mjs, /mind.mjs, /ai.mjs, /agent-profile.mjs, /agent-core.mjs, /federation/status 403; nvidia-smi 17035 MiB 100%; local /tmp/bonsai-route-600.json and /tmp/agent-score-85784/state.json; tools/agent-score.mjs; tools/gate.mjs"
     }
   ]
 }
