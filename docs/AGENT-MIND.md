@@ -655,7 +655,9 @@ the quest, the objective and the action, while the next compass step is
 mechanical. A stuck route also wins over a loop-break exit after three visits
 to the room. The planner's gear focus buys an affordable better weapon or
 armour, or routes to The Smithy for a short sword when the current weapon is
-weak and 14 coins are carried. Bonsai's 200-turn run went from 5 quests / 22
+weak and 14 coins are carried. Inventory items carry `quest` and `sellable`, so
+the low-HP shop recovery never offers a quest item the shop will refuse; it
+sells real loot or moves on to free food. Bonsai's 200-turn run went from 5 quests / 22
 rooms / 707 to 9 quests / 32 rooms / 1,246 with 3 kills and a real weapon. Safety and
 housekeeping stay hard: recovery, pack making, equipping, taking a specific
 room item, a room action and a sale are sent immediately, as are illegal or
