@@ -590,11 +590,19 @@ function receiveTransfer(from, payload) {
   // character, transfer and region. A source-region signature alone is not
   // enough: the player must have authorised this handoff.
   return (async () => {
-    const verdict = await verifyTravelGrant(FEDERATION, grant, {
-      destinationOrigin: FEDERATION_ORIGIN,
-      expected: { character: name, region: FEDERATION.id, transferId: claim.transferId },
-    });
-    if (!verdict.ok || verdict.prism !== prism) throw new Error("invalid travel grant");
+    const transferHash = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const committed = state.accounts?.[prism]?.federation;
+    // An exact retry of the currently committed handoff can only acknowledge
+    // that handoff. Its one-use grant was consumed on the first delivery.
+    const alreadyAccepted = committed?.status === "active"
+      && committed.lastTransfer === claim.transferId && committed.lastTransferHash === transferHash;
+    if (!alreadyAccepted) {
+      const verdict = await verifyTravelGrant(FEDERATION, grant, {
+        destinationOrigin: FEDERATION_ORIGIN,
+        expected: { character: name, region: FEDERATION.id, transferId: claim.transferId },
+      });
+      if (!verdict.ok || verdict.prism !== prism) throw new Error("invalid travel grant");
+    }
     const existing = state.accounts?.[prism];
     const previousCharacter = state.identities?.[name];
     if (existing && existing.kind !== "prism") throw new Error("account is not a Prism account");
@@ -602,7 +610,6 @@ function receiveTransfer(from, payload) {
     if (existing?.retired) throw new Error("account is retired");
     if (previousCharacter && previousCharacter.owner !== prism) throw new Error("character name already belongs to this region");
     if (state.actors.some((actor) => actor.key === name)) throw new Error("character is online here");
-    const transferHash = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     const receipt = federationReceipts.get(claim.transferId);
     if (receipt && receipt.hash !== transferHash) throw new Error("transfer receipt conflict");
     const federation = existing?.federation ?? {};

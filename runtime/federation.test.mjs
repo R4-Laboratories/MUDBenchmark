@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { generateKeyPairSync, verify } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -188,6 +188,32 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
     });
   });
   await new Promise((resolve) => holo.listen(0, "127.0.0.1", resolve));
+  // East's peer-facing endpoint drops the first successful transfer response
+  // after the real region has finished sending it. Player sockets stay direct.
+  let acceptedTransfers = 0;
+  const eastPeer = createServer((req, res) => {
+    const upstream = httpRequest({
+      hostname: "127.0.0.1", port: ports.east, path: req.url, method: req.method, headers: req.headers,
+    }, (reply) => {
+      if (req.url === "/federation/transfer" && reply.statusCode === 200) {
+        acceptedTransfers++;
+        if (acceptedTransfers === 1) {
+          reply.once("end", () => res.destroy());
+          reply.resume();
+          return;
+        }
+      }
+      res.writeHead(reply.statusCode, reply.headers);
+      reply.pipe(res);
+    });
+    upstream.on("error", () => res.destroy());
+    req.pipe(upstream);
+  });
+  await new Promise((resolve) => eastPeer.listen(0, "127.0.0.1", resolve));
+  const peerOrigins = {
+    west: `http://127.0.0.1:${ports.west}`,
+    east: `http://127.0.0.1:${eastPeer.address().port}`,
+  };
   t.after(async () => {
     for (const socket of sockets) socket.close();
     for (const child of children) child.kill("SIGTERM");
@@ -195,7 +221,7 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
       if (child.exitCode !== null || child.signalCode !== null) resolve();
       else child.once("exit", resolve);
     })));
-    await new Promise((resolve) => holo.close(resolve));
+    await Promise.all([eastPeer, holo].map((server) => new Promise((resolve) => server.close(resolve))));
     await rm(directory, { recursive: true, force: true });
   });
 
@@ -210,9 +236,9 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
   function spawnRegion(region, other, webPort) {
     return spawnServer({
       MUD_REGION_ID: region,
-      MUD_REGION_ORIGIN: `http://127.0.0.1:${webPort}`,
+      MUD_REGION_ORIGIN: peerOrigins[region],
       MUD_REGION_PEERS: JSON.stringify({ [other]: {
-        url: `http://127.0.0.1:${ports[other]}`, secret: SECRET, publicKey: keys[other].publicKey,
+        url: peerOrigins[other], secret: SECRET, publicKey: keys[other].publicKey,
       } }),
       MUD_REGION_RULES: rulesFingerprint(),
       MUD_REGION_SIGNING_KEY_FILE: join(directory, `${region}.pem`),
@@ -308,9 +334,26 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
   await p.expect("123");
 
   const eastLogin = await loginSession(prism, `http://127.0.0.1:${ports.east}`);
-  const grant = await grantFor(westLogin, "alice", "east", `http://127.0.0.1:${ports.east}`);
+  const grant = await grantFor(westLogin, "alice", "east", peerOrigins.east);
   p.send(`travel east ${b64u(grant)}`);
+  await p.expect("Transfer to east is pending.");
+  p.close();
+  const pendingWest = JSON.parse(await readFile(westFile, "utf8")).accounts[prism.prism].federation;
+  const acceptedEast = JSON.parse(await readFile(join(directory, "east.json"), "utf8"));
+  assert.equal(pendingWest.status, "outgoing");
+  assert.equal(acceptedEast.accounts[prism.prism].federation.status, "active");
+  assert.equal(acceptedEast.identities.alice.federationProof.claim.transferId, pendingWest.transferId);
+  west.kill("SIGTERM");
+  await new Promise((resolve) => west.once("exit", resolve));
+  west = start("west");
+  await ready("west", "east");
+  westLogin = await loginSession(prism, peerOrigins.west);
+  p = player(ports.west, peerOrigins.west);
+  sockets.push(p);
+  await p.expect("Welcome to MUDBench.");
+  p.send(`prism ${westLogin.token}`);
   await p.expect("Transferred to east.");
+  assert.equal(acceptedTransfers, 2);
   p.close();
   await wait(300);
 
@@ -318,6 +361,8 @@ test("two regions hand off a Prism character without passwords", { timeout: 9000
   const eastAfter = JSON.parse(await readFile(join(directory, "east.json"), "utf8"));
   assert.equal(westAfter.accounts[prism.prism].federation.status, "away");
   assert.equal(eastAfter.accounts[prism.prism].federation.status, "active");
+  assert.deepEqual(eastAfter.identities.alice.history, acceptedEast.identities.alice.history);
+  assert.deepEqual(eastAfter.accounts[prism.prism].federation.received, acceptedEast.accounts[prism.prism].federation.received);
   assert.equal(eastAfter.accounts[prism.prism].passwordHash, undefined);
   assert.equal(eastAfter.accounts[prism.prism].salt, undefined);
   assert.equal(eastAfter.identities.alice.owner, prism.prism);
